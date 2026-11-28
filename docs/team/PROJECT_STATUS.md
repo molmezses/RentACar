@@ -1,6 +1,6 @@
 # RentACar — Project Status
 
-**Durum tarihi:** 28 Kasım 2026 · **Aktif seriler:** F / G
+**Durum tarihi:** 28 Kasım 2026 · **Aktif seriler:** G · **Planlanan seriler:** H / I
 Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](../../README.md), ayrıntılı görevler [ISSUE_HISTORY](ISSUE_HISTORY.md) dosyasındadır. Güncel `main`, GitHub Projects ve PR kayıtları doğrulama kaynağıdır.
 
 ## 1. Zorunlu ekip kuralları
@@ -10,7 +10,7 @@ Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](.
 - Her yeni PR incelemesinden önce geliştirme sohbetine güncel `main` üzerindeki PROJECT_STATUS dosyasını, ilgili PR/issue bilgilerini ve gerekli kodu ver; ekip arkadaşının aktif görevini ve yeni merge'leri kontrol et. Aktif branch varsa değişiklikleri kaybetmeden `git fetch origin` ve `git show origin/main:docs/team/PROJECT_STATUS.md` ile güncel dosyayı okuyabilirsin. ChatGPT proje yüklemeleri otomatik eşitlenmez.
 - PR açıklamasında test sonuçları, migration, dependency, env değişiklikleri ve diğer geliştiricinin yapacağı yerel işlemler belirtilir; gerekmiyorsa açıkça yazılır. Gizli değerler paylaşılmaz. E2E yalnız izole test veritabanında çalıştırılır.
 - Yeni geliştirme sohbeti önce mevcut kodu inceler; küçük adımlarla ilerler, her kod satırını ve teknik kararın nedenini açıklar, geliştiricinin uygulamasına fırsat verir. Çalışan altyapıyı yeniden yazmaz.
-- F/G serileri tamamlanınca yaklaşık 10'ar yeni issue planlanır: Mustafa yaklaşık %60 backend, Eda yaklaşık %60 frontend. Yeni görevlerin tam metinleri yalnız yeni görev grubu oluşturulduğunda ISSUE_HISTORY arşivine eklenir; her PR'da arşivi değiştirmek gerekmez. Yeni issue özetleri bu dosyaya da eklenir.
+- F/G serileri main'e merge edilip regresyonlar doğrulanınca H/I başlar; Mustafa 7 backend + 3 frontend, Eda 3 backend + 7 frontend. Görevler bağımlılık sırasına göre açılır; H1/H2/H4/H5 migration değişiklikleri seri merge edilir. Yeni görevlerin tam metinleri yalnız yeni görev grubu oluşturulduğunda ISSUE_HISTORY arşivine eklenir; her PR'da arşivi değiştirmek gerekmez. Yeni issue özetleri bu dosyaya da eklenir.
 
 ## 2. Kararlar ve takip notları
 
@@ -22,9 +22,13 @@ Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](.
 | F7 / G5            | Detay rotası hazır olmadan kullanıcıyı olmayan sayfaya yönlendirme.                | Açık  |
 | Canlıya hazırlık   | CI/CD, rate limiting, CSRF, loglama, backup ve dependency audit değerlendirilecek. | Açık  |
 
+| Hesapsız rezervasyon | Customer hesap değildir; her rezervasyonda bağımsız kayıt, e-posta ve doğum tarihi zorunlu, takip kodu ile sınırlı erişim; F8/F9 nihai mimari esas. | Kararlaştırıldı |
+| H/I başlangıç | G6–G9 tamamlanıp main'e merge ve regresyon doğrulanmadan yeni görev uygulamasına başlanmaz. | Bekliyor |
+| Müşteri/araç veri yaşam döngüsü | Ayrı Customer yönetimi ve Vehicle fiziksel silme/kişisel veri anonimleştirme sonraki seriye; canlı satış öncesi saklama, mevzuat ve güvenlik kapıları değerlendirilecek. | Açık |
+
 ## 3. Issue geçmişi
 
-GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış kayıtlardan kaynaklanabilir. `Done*` dolaylı olarak desteklenen ancak ayrı kartı doğrulanmamış durumdur. Eski 10 kartın birebir durumu kontrol edilmelidir. Arşivde 44 gönderilmiş issue vardır.
+GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış kayıtlardan kaynaklanabilir. `Done*` dolaylı olarak desteklenen ancak ayrı kartı doğrulanmamış durumdur. Eski 10 kartın birebir durumu kontrol edilmelidir. Arşivde 64 gönderilmiş issue vardır. H/I görevleri oluşturuldu ancak G9 tamamlanana kadar Backlog.
 
 | Issue                                                  | Seri | Tek cümlelik amaç                                                      | Durum        |
 | ------------------------------------------------------ | ---- | ---------------------------------------------------------------------- | ------------ |
@@ -61,21 +65,42 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#58](https://github.com/molmezses/RentACar/issues/58) | F5   | Araç güncelleme API                                                    | Done         |
 | [#59](https://github.com/molmezses/RentACar/issues/59) | F6   | Vehicle CRUD izolasyonu ve E2E                                         | Done         |
 | [#60](https://github.com/molmezses/RentACar/issues/60) | F7   | Araç detay sayfası                                                     | Done         |
-| [#61](https://github.com/molmezses/RentACar/issues/61) | F8   | Hesapsız müşteri ve rezervasyon domain tasarımı                        | In Progress  |
-| [#62](https://github.com/molmezses/RentACar/issues/62) | F9   | Rezervasyon yaşam döngüsü, güvenli takip ve API sözleşmeleri           | Backlog      |
+| [#61](https://github.com/molmezses/RentACar/issues/61) | F8   | Hesapsız müşteri ve rezervasyon domain tasarımı                        | Done |
+| [#62](https://github.com/molmezses/RentACar/issues/62) | F9   | Rezervasyon yaşam döngüsü, güvenli takip ve API sözleşmeleri           | Done |
 | [#63](https://github.com/molmezses/RentACar/issues/63) | G1   | Araç sayfalarını Tenant paneline taşıma                                | Done         |
 | [#64](https://github.com/molmezses/RentACar/issues/64) | G2   | Create/edit form UX                                                    | Done         |
 | [#65](https://github.com/molmezses/RentACar/issues/65) | G3   | Gerçek listeleme API entegrasyonu                                      | Done         |
 | [#66](https://github.com/molmezses/RentACar/issues/66) | G4   | Aktif/pasif API                                                        | Done         |
-| [#67](https://github.com/molmezses/RentACar/issues/67) | G5   | Gerçek create/edit entegrasyonu                                        | In Review    |
-| [#68](https://github.com/molmezses/RentACar/issues/68) | G6   | Aktif/pasif UI                                                         | Backlog      |
+| [#67](https://github.com/molmezses/RentACar/issues/67) | G5   | Gerçek create/edit entegrasyonu                                        | Done |
+| [#68](https://github.com/molmezses/RentACar/issues/68) | G6   | Aktif/pasif UI                                                         | In Progress |
 | [#69](https://github.com/molmezses/RentACar/issues/69) | G7   | Filo özeti API                                                         | Backlog      |
 | [#70](https://github.com/molmezses/RentACar/issues/70) | G8   | Dashboard filo özeti                                                   | Backlog      |
 | [#71](https://github.com/molmezses/RentACar/issues/71) | G9   | UI ve entegrasyon regresyon testleri                                   | Backlog      |
+
+| [#89](https://github.com/molmezses/RentACar/issues/89) | H1 | Rezervasyon domain modelleri ve tenant bütünlüğü | Backlog |
+| [#90](https://github.com/molmezses/RentACar/issues/90) | I1 | Tenant Location CRUD ve güvenli silme | Backlog |
+| [#91](https://github.com/molmezses/RentACar/issues/91) | I2 | Tenant ExtraService CRUD ve güvenli katalog yaşam döngüsü | Backlog |
+| [#92](https://github.com/molmezses/RentACar/issues/92) | I3 | Public tenant context ve katalog sözleşmeleri | Backlog |
+| [#93](https://github.com/molmezses/RentACar/issues/93) | H2 | Availability ve PostgreSQL concurrency koruması | Backlog |
+| [#94](https://github.com/molmezses/RentACar/issues/94) | H3 | Decimal fiyatlandırma ve public quote API | Backlog |
+| [#95](https://github.com/molmezses/RentACar/issues/95) | H4 | Reservation outbox ve güvenilir e-posta worker | Backlog |
+| [#96](https://github.com/molmezses/RentACar/issues/96) | H5 | Hesapsız rezervasyon oluşturma, HMAC ve idempotency | Backlog |
+| [#97](https://github.com/molmezses/RentACar/issues/97) | H6 | Güvenli takip kodu sorgulama API'si | Backlog |
+| [#98](https://github.com/molmezses/RentACar/issues/98) | H7 | Tenant rezervasyon liste/detay ve güvenli durum geçişleri | Backlog |
+| [#99](https://github.com/molmezses/RentACar/issues/99) | I4 | Tenant lokasyon yönetimi ekranları | Backlog |
+| [#100](https://github.com/molmezses/RentACar/issues/100) | I5 | Tenant ek hizmet yönetimi ekranları | Backlog |
+| [#101](https://github.com/molmezses/RentACar/issues/101) | I6 | Tenant bazlı public rezervasyon sitesi altyapısı | Backlog |
+| [#102](https://github.com/molmezses/RentACar/issues/102) | I7 | Tenant rezervasyon listeleme ve filtreleme | Backlog |
+| [#103](https://github.com/molmezses/RentACar/issues/103) | H8 | Tenant rezervasyon detay ekranı | Backlog |
+| [#104](https://github.com/molmezses/RentACar/issues/104) | H9 | Tenant rezervasyon onay, ret ve iptal akışları | Backlog |
+| [#105](https://github.com/molmezses/RentACar/issues/105) | H10 | Hesapsız rezervasyon takip ekranı | Backlog |
+| [#106](https://github.com/molmezses/RentACar/issues/106) | I8 | Lokasyon, tarih ve müsait araç seçimi | Backlog |
+| [#107](https://github.com/molmezses/RentACar/issues/107) | I9 | Ek hizmetler, müşteri formu ve fiyat teklifi | Backlog |
+| [#108](https://github.com/molmezses/RentACar/issues/108) | I10 | Hesapsız rezervasyon gönderimi, başarı ve uçtan uca regresyon | Backlog |
 
 ## 4. Güncel ekip durumu
 
 | Geliştirici | Aktif issue                                     | Durum       |
 | ----------- | ----------------------------------------------- | ----------- |
-| Mustafa     | F8 — #61 — Müşteri domain tasarımı              | In Progress |
-| Eda         | G5 — #67 — Vehicle Create/Edit API entegrasyonu | In Review   |
+| Mustafa | — | F serisi Done |
+| Eda | G6 — #68 — Vehicle aktif/pasif UI | In Progress |

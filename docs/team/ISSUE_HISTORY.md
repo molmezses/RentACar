@@ -1,6 +1,6 @@
 # RentACar — Issue History
 
-Gönderilen 44 issue, GitHub numarası sırasıyla arşivlenmiştir. Başlıkları açarak orijinal açıklamaları okuyabilirsiniz. İçerik tarihsel görev kapsamıdır; güncel durum için [PROJECT_STATUS](PROJECT_STATUS.md) dosyasına bakın. Yalnız yeni görev grubu planlandığında yeni issue metinlerini ekleyin.
+Gönderilen 64 issue, GitHub numarası sırasıyla arşivlenmiştir. Başlıkları açarak orijinal açıklamaları okuyabilirsiniz. İçerik tarihsel görev kapsamıdır; güncel durum için [PROJECT_STATUS](PROJECT_STATUS.md) dosyasına bakın. Yalnız yeni görev grubu planlandığında yeni issue metinlerini ekleyin.
 
 <details>
 <summary>#4 — security: audit npm dependencies and plan safe updates</summary>
@@ -4372,5 +4372,1407 @@ Yeni araç özellikleri, müşteri yönetimi veya rezervasyon geliştirmeleri.
 PR / Local Setup / Team Actions
 Test komutları, gerekli servisler, manuel QA sonuçları ve varsa kalan bilinen sorunlar açıklanmalı.
 ```
+
+</details>
+
+<details>
+<summary>#89 — H1 — feature(api): Rezervasyon domain modelleri ve tenant bütünlüğü</summary>
+
+# H1 — Görev tanımı
+
+**Sorumlu:** Mustafa  
+**Reviewer:** Eda  
+**Branch:** `feature/h1-reservation-domain-models`  
+**Bağımlılıklar:** F8 #61, F9 #62  
+**Öncelik / zorluk:** Kritik  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Customer, Location, ExtraService, Reservation ve ReservationExtra modellerini tek koordineli migration ile oluştur; mevcut kayıtları koru.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F8 §3–11; F9 §2, §12; apps/api/prisma/schema.prisma
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. Customer: firstName,lastName,phone,email,dateOfBirth zorunlu; doğum tarihi @db.Date; telefon/e-posta unique değil; her rezervasyonda yeni kayıt, auth alanı yok.
+2. Location: BRANCH/AIRPORT/HOTEL/OTHER, isActive/allowsPickup/allowsReturn, adres ve deletedAt; currentLocationLabel ayrı.
+3. ExtraService: PER_DAY/FIXED, Decimal(12,2), currency, maxQuantity pozitif, isActive/deletedAt.
+4. Reservation: dört status, pickup/return timestamptz UTC, iki isimli Location ilişkisi, flightNumber, status timestamp/karar sahibi, HMAC hash unique ve key version, F8'deki tüm müşteri/araç/lokasyon/fiyat snapshot alanları, depozito ayrı.
+5. ReservationExtra: snapshot, quantity, total, tenant ilişkisi ve duplicate hizmet kısıtı; nullable FK ve silme stratejisini composite FK ile gerçekten uyumlu çöz (tenantId null yapılmasın).
+6. Tenant, Vehicle ve diğer modellerde composite unique/FK; onDelete Restrict; pozitif süre, fiyat/adet DB CHECK; indeksler. IANA zaman dilimi için tenant/location alanı ve migration default'u ekipçe belirle; fiziksel araç ve lokasyon arasında olmayan ilişkiyi uydurma.
+7. Prisma validate/generate, migration SQL inceleme, mevcut DB korunması; H2/H4/H5 ek migration'ları ayrı ve seri.
+
+## Öğrenme hedefleri
+Composite FK, referential integrity, PostgreSQL date/timestamptz, Decimal, migration, snapshot.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Cross-tenant FK insert başarısız
+- aynı e-posta ile iki Customer
+- iki Location ilişkisi
+- negatif fiyat/geçersiz süre/adet reddi
+- snapshot değişmezliği
+- migration mevcut Vehicle verisiyle ve boş test DB'de başarılı.
+
+## Kabul kriterleri
+- [ ] Beş model ve ilişkiler
+- [ ] gerçek PostgreSQL kısıt testleri
+- [ ] schema migration ve client generate
+- [ ] F8/F9 açık kararları gerekçeli belgelenmiş.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+API, worker, UI, müşteri hesabı, fiziksel müşteri silme; H2 concurrency migration ayrı.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#90 — I1 — feature(api): Tenant Location CRUD ve güvenli silme</summary>
+
+# I1 — Görev tanımı
+
+**Sorumlu:** Eda  
+**Reviewer:** Mustafa  
+**Branch:** `feature/i1-tenant-location-api`  
+**Bağımlılıklar:** H1  
+**Öncelik / zorluk:** Yüksek  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Şirket yöneticisinin kendi teslim/iade noktalarını güvenli yönetebilmesini sağla.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F8 §4, §11; F9 §9; apps/api/src/vehicles/vehicles.service.ts
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. GET/POST /tenant/locations; GET/PATCH/DELETE /tenant/locations/:id; mevcut guard/context, DTO whitelist, tenant scoped query, sayfalama ve kararlı sıralama; name/type/address/flags doğrula; PATCH boş ve immutable alan reddi; iki capability false olabilir.
+2. DELETE: referans yoksa fiziksel silme, referans varsa deletedAt/isActive=false; geçmiş snapshot ve FK korunur. Create/delete yarışı için transaction, FK ve conflict davranışı test et; H5 ile ortak kilit protokolü kararlaştır.
+3. Soft-deleted kayıt listede/detail/update görünmesin; pasif kayıt admin listesinde görünür.
+4. Swagger İngilizce, DTO ve mapper; public katalog I3'e bırak.
+
+## Öğrenme hedefleri
+NestJS DTO, REST CRUD, conditional delete, FK race, tenant auth.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Tenant A/B CRUD, sahte tenantId, yanlış token, boş PATCH, pasif/iki capability false, referanslı/boş kayıt silme, concurrent create/delete.
+
+## Kabul kriterleri
+- [ ] Beş endpoint
+- [ ] izole DB testleri
+- [ ] snapshot bozulmaz
+- [ ] I4'e sabit contract
+- [ ] I3 ile paylaşılacak aktif filtre.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Public API, frontend, Vehicle location relation değişikliği.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#91 — I2 — feature(api): Tenant ExtraService CRUD ve güvenli katalog yaşam döngüsü</summary>
+
+# I2 — Görev tanımı
+
+**Sorumlu:** Eda  
+**Reviewer:** Mustafa  
+**Branch:** `feature/i2-tenant-extra-service-api`  
+**Bağımlılıklar:** H1  
+**Öncelik / zorluk:** Yüksek  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Tenant'a özel günlük/sabit ek hizmet kataloğunu geliştir.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F8 §5, §11; F9 §10; mevcut Vehicle DTO/mapper
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. GET/POST /tenant/extra-services; GET/PATCH/DELETE /tenant/extra-services/:id.
+2. name/description/pricingType/price/currency/maxQuantity/isActive DTO; decimal string parse, scale/precision, nonnegative ve pozitif integer; tenantId yalnız guard.
+3. Liste filtreleme/sayfalama, detay, immutable alanlar, boş PATCH.
+4. Kullanılmamış kayıt hard delete; referanslı kayıt soft delete; rezervasyon snapshot korunur, H5 ile concurrency protokolü; silinmiş kayıtlar normal listede yok.
+5. Public seçim ve fiyat hesabı ayrı I3/H3; katalog currency farklı olabilir ama seçilen araçla uyuşması H3'te kontrol edilir.
+6. Swagger, mapper ve tutarlı 400/404/409.
+
+## Öğrenme hedefleri
+Decimal, DTO, katalog/snapshot ayrımı, transaction güvenliği.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- A/B izolasyon
+- sıfır/negatif fiyat, yanlış enum, aşırı precision ve quantity
+- referanslı silme
+- eski snapshot değişmez
+- yarış durumunda orphan yok.
+
+## Kabul kriterleri
+- [ ] Beş endpoint
+- [ ] Decimal string
+- [ ] güvenli delete
+- [ ] I5 contract ve testler.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Stok yönetimi, hizmet rezervasyon hesabı, UI.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#92 — I3 — feature(api): Public tenant context ve katalog sözleşmeleri</summary>
+
+# I3 — Görev tanımı
+
+**Sorumlu:** Eda  
+**Reviewer:** Mustafa  
+**Branch:** `feature/i3-public-tenant-catalog`  
+**Bağımlılıklar:** H1, I1, I2  
+**Öncelik / zorluk:** Yüksek  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Public istekleri güvenilir tenant kapsamına al; katalogları minimum veriyle sun.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §4, §9, §10, §14–15; apps/api/src/main.ts; Tenant.slug/status
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. MVP için açık slug tabanlı route veya doğrulanmış site bağlamı seç; H2/H3/H5/H6 ve I6 ile tek contract, örnek URL ve tenant resolver belirle. Host/forwarded header'ı körü körüne güvenme; bilinmeyen/pasif tenant için güvenli hata; APPROVED tenant ve uygun aktif yönetici politikasını açıkça belirle.
+2. GET /public/tenant (öneri), GET /public/locations, GET /public/extra-services; gerekiyorsa F9 yolunu slug ile uyumlandır ve dokümana yaz.
+3. Aktif, silinmemiş, pickup/return capability filtreleri; extra currency bilgisi; public allowlist, private alanlar yok.
+4. Public DTO/hata envelope, request size/rate limit temel mekanizması ve trusted proxy politikası; mevcut global ValidationPipe korunur; H5/H6 özel limitleri ekler.
+5. H2 availability service ile route bağlama için ortak modül kontratını hazırla; H2 sahip olduğu controller'ı güvenli context ile entegre eder.
+6. Swagger ve iki tenant fixture; custom domain/DNS gerçek kurulum yok.
+
+## Öğrenme hedefleri
+Public routing, trust boundary, rate limiting, API-first, response allowlist.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Yanlış slug, pending/rejected tenant, sahte tenantId/host, pasif/silinmiş katalog, no private fields, rate-limit ve cross-tenant test.
+
+## Kabul kriterleri
+- [ ] Tek public resolver
+- [ ] üç katalog route
+- [ ] güvenlik sözleşmesi ve limit yapılandırması
+- [ ] H2/H3/H5/H6 ile paylaşılmış contract.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Müşteri auth, custom domain, availability hesabı, quote/create/track.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#93 — H2 — feature(api): Availability ve PostgreSQL concurrency koruması</summary>
+
+# H2 — Görev tanımı
+
+**Sorumlu:** Mustafa  
+**Reviewer:** Eda  
+**Branch:** `feature/h2-reservation-availability`  
+**Bağımlılıklar:** H1; public route için I3  
+**Öncelik / zorluk:** Kritik  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Müsaitlik hesabını ve çakışan iki CONFIRMED kaydı engelleyen DB korumasını kur.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §8, §12; Vehicle.fleetStatus ve VehiclesService.updateStatusForTenant
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. ISO8601 offset zorunlu, UTC, pickup/return IANA dönüşümü, DST gap/fold doğrulaması; 18 yaş için yerel pickup takvim günü helper.
+2. [pickupAt,returnAt) overlap, ACTIVE ve silinmemiş araç, yalnız CONFIRMED bloke; PENDING bloke etmez, sınır eşitliği serbest.
+3. GiST exclusion constraint + btree_gist ve gerçek timestamptz tipini test et; alternatif serialize lock gerekirse tüm yazma yollarının aynı kilidi aldığını kanıtla; DB hata mapping.
+4. Tenant ve lokasyon capability doğrula; Vehicle.currentLocationLabel gerçek branch eşleşmesi değildir; lokasyon bazlı fiziksel stok kuralı icat etme.
+5. Mevcut updateStatusForTenant atomic update ile onay/pasife alma yarışını koordine et; aktif onaylı rezervasyonu sessizce iptal etme; gelecekteki onaylı rezervasyon varken pasife alma için açık iş kuralı ve test.
+6. Service ve SQL önce geliştirilebilir; I3 merge sonrası GET /public/vehicles/availability route'u tenant resolver ile tamamla; H2 Done ancak route dahil.
+7. H4 schema migration ile seri merge, H7 için constraint/transaction contract.
+
+## Öğrenme hedefleri
+Race condition, range, GiST, isolation, locks, timezone.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Gerçek DB iki bağlantı parallel insert/update
+- yalnız biri CONFIRMED
+- PENDING/REJECTED/CANCELLED bloklamaz
+- aynı sınır
+- diğer tenant
+- pasif araç
+- DST ve yanlış offset
+- status yarışı.
+
+## Kabul kriterleri
+- [ ] DB seviyesinde koruma ve test
+- [ ] public availability route
+- [ ] H3/H5/H7 reusable service
+- [ ] migration/extension kurulum belgeli.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Onay endpoint'i, fiyat, UI, bakım/temizlik buffer.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#94 — H3 — feature(api): Decimal fiyatlandırma ve public quote API</summary>
+
+# H3 — Görev tanımı
+
+**Sorumlu:** Mustafa  
+**Reviewer:** Eda  
+**Branch:** `feature/h3-reservation-pricing`  
+**Bağımlılıklar:** H2, I3  
+**Öncelik / zorluk:** Yüksek  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Kiralama bedelini backend'de hesaplayan ve H5 tarafından yeniden kullanılacak servis.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F8 §7–8; F9 §11–12
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. POST /public/reservations/quote; validated tenant, vehicle/location/extra ids; H2 tarih/müsaitlik doğrulaması.
+2. ceil(elapsed milliseconds/24h) ile rentalDays; PER_DAY quantity*unit*days, FIXED quantity*unit; extrasTotal ve vehicleTotal ayrı, rentalTotal toplamı, deposit ayrı nullable semantik.
+3. Prisma Decimal; kapasite taşması, negatif değer, quantity max ve currency uyumu; duplicate extras reddet.
+4. Client total kabul etme, DTO whitelist ve safe error; quote write yapmaz, fiyat/müsaitlik garantisi değildir.
+5. H5 transaction client üzerinden aynı tutarlı katalog verisiyle tekrar hesaplanabilsin; fiyat değişikliği için müşterinin gördüğü quote'a bağlı güvenli yeniden onay sözleşmesini ekipçe belirle (client fiyatı otorite değil).
+6. Swagger ve I9 request/response, F9 decimal string.
+
+## Öğrenme hedefleri
+Decimal arithmetic, pure function, service composition, contract testing.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- 24/25/48/49 saat ve DST gerçek süre
+- günlük/sabit, sıfır ücret, currency mismatch, taşma, pasif/cross-tenant, quote read-only ve fiyat değişimi.
+
+## Kabul kriterleri
+- [ ] Quote endpoint ve reusable pricing
+- [ ] doğru decimal string
+- [ ] testler
+- [ ] I9/H5 contract.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Ödeme, kupon, dinamik fiyat, fiyat kilitleme.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#95 — H4 — feature(api): Reservation outbox ve güvenilir e-posta worker</summary>
+
+# H4 — Görev tanımı
+
+**Sorumlu:** Mustafa  
+**Reviewer:** Eda  
+**Branch:** `feature/h4-reservation-outbox`  
+**Bağımlılıklar:** H1; schema migration için H2'nin DB değişikliğiyle seri merge  
+**Öncelik / zorluk:** Kritik  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Rezervasyon event'lerini atomik kaydedip müşteri ve tenant'a güvenli gönderen altyapı.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §3, §13, §16.5; apps/api/src/invitation-delivery/{email-sender.interface.ts,invitation-delivery.worker.ts,invitation-delivery.repository.ts}; invitation-security
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. Beş event: created.customer, created.tenant, confirmed.customer, rejected.customer, cancelled.customer. Reservation'a tenant-safe FK, event unique/dedupe, status PENDING/PROCESSING/SENT/FAILED, attempts/nextAttemptAt/lockedUntil/claimId, safe error ve sentAt; migration.
+2. Prisma transaction client alan producer; H5/H7 ile interface anlaşması; SMTP transaction dışında.
+3. Mevcut EmailSender yalnız sendInvitation içeriyor: ayrı reservation adapter veya gerekçeli ortak transport; mevcut activation flow ve token URL davranışına dokunma; reservation code URL'ye konmaz.
+4. Worker claim/lease/claimId CAS, bounded backoff, max attempts, timeout ve stale claim recovery; provider kabulü ile DB markSent arasındaki crash nedeniyle exactly-once garanti etme.
+5. Created customer code payload authenticated encryption, ayrı sürümlü key/env, decrypt yalnız worker, cleanup SENT/terminal TTL; H5 replay encryption yaşam döngüsünden bağımsız.
+6. Müşteri özeti ve takip kodu, tenant bildirimi ve korumalı panel linki, status e-postaları; doğrulanmamış email riskini azalt, PII minimum, güvenilir origin/slug, HTML escape, log redaction.
+7. Fake adapter, scheduler kapatılabilir, production secret fail-fast ve local env.example/SETUP; mail gönderimini testlerde gerçek alıcıya yapma.
+
+## Öğrenme hedefleri
+Transactional outbox, AEAD, concurrency, retry, eventual consistency, secret management.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Rollback event yok
+- doğru alıcı/tenant
+- claim parallel
+- lease expiry
+- retry/terminal cleanup
+- SMTP accepted DB failure
+- no raw code/log
+- mevcut invitation regression.
+
+## Kabul kriterleri
+- [ ] Outbox migration
+- [ ] producer H5/H7 hazır
+- [ ] 5 event
+- [ ] fake worker test
+- [ ] safe config ve payload cleanup.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+OTP, SMS, marketing, reservation create/state endpoint.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#96 — H5 — feature(api): Hesapsız rezervasyon oluşturma, HMAC ve idempotency</summary>
+
+# H5 — Görev tanımı
+
+**Sorumlu:** Mustafa  
+**Reviewer:** Eda  
+**Branch:** `feature/h5-accountless-reservation-create`  
+**Bağımlılıklar:** H1, H2, H3, H4, I3  
+**Öncelik / zorluk:** Kritik  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Public müşterinin tek atomik işlemle PENDING rezervasyon oluşturmasını sağla.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F8 §3, §6–9; F9 §5–6, §13–15
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. POST /public/reservations, F9 nested DTO, unknown fields reject; ad/soyad/telefon/e-posta/dateOfBirth zorunlu, normalize, pickup local takviminde 18 yaş; flightNumber opsiyonel, duplicate extras reddi.
+2. Her rezervasyonda yeni Customer; auth yok. Tenant context I3, aktif vehicle/location/service ve capability, H2 availability, H3 fiyat yeniden hesaplama ve fiyat değişimi sözleşmesi.
+3. CSPRNG en az 128 bit, okunabilir format entropiyi korur, normalize, HMAC-SHA256 key version, unique collision bounded retry. Raw code yalnız başarı/replay ve şifreli outbox; hiçbir log/url yok.
+4. Tek transaction Customer, Reservation PENDING, ReservationExtra, snapshot ve iki event; catalog/status değişimi yarışlarına karşı H2/I1/I2 ile tutarlı locks/transaction; failure rollback.
+5. Idempotency-Key tenant scoped unique, canonical request fingerprint (PII-safe), same key/same payload replay, mismatch 409; concurrent retries gerçek DB; encrypted kısa TTL response, cleanup ve expiry sonrası yeni kayıt/yeniden gönderim politikasını açıkça tanımla; raw code kaybolmazken süresiz saklama yok.
+6. 201 + QUEUED (teslim garantisi değil), Cache-Control no-store, rate limit IP/tenant + email abuse sınırlama, request body limits, generic safe errors.
+7. Swagger, I10 contract, H6/H7 için reusable code/producer.
+
+## Öğrenme hedefleri
+Transactions, HMAC, CSPRNG, idempotency, validation, race conditions.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Başarılı, eksik email/DOB, 18 sınırı/leap day, sahte tenant/price, pasif katalog, overlap confirmed, iki pending, rollback, aynı key concurrent, farklı payload, lost response replay, SMTP down, log/PII leakage.
+
+## Kabul kriterleri
+- [ ] Atomik 201 ve güvenli takip kodu
+- [ ] idempotency DB test
+- [ ] iki outbox event
+- [ ] fiyat snapshot
+- [ ] public abuse guard
+- [ ] E2E ve Swagger.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Track endpoint, admin state, payment, customer login.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#97 — H6 — feature(api): Güvenli takip kodu sorgulama API'si</summary>
+
+# H6 — Görev tanımı
+
+**Sorumlu:** Mustafa  
+**Reviewer:** Eda  
+**Branch:** `feature/h6-reservation-tracking`  
+**Bağımlılıklar:** H5, I3  
+**Öncelik / zorluk:** Yüksek  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Kodla sınırlı rezervasyon durumunu güvenli sorgula.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §6, §14–16
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. POST /public/reservations/track; kod body'de, format/length normalize; H5 HMAC keyring ve lookup kullan.
+2. Tenant scope zorunlu; yanlış/başka tenant code aynı generic 404, rate limit 429 IP/tenant, trusted proxy; timing/log/cache risklerini değerlendir.
+3. Response allowlist: status, make/model, pickup/return snapshot ve rentalTotal/currency; phone,email,DOB,plate,reason,hash,admin alanları yok.
+4. no-store, HTTPS production gate, request size, redaction.
+5. Key rotation eski kodu doğrulayabilsin; lost code support ve retention politikasını dokümante et, otomatik doğrulamasız kurtarma yok.
+6. Swagger ve H10 contract.
+
+## Öğrenme hedefleri
+Capability-based access, HMAC lookup, brute-force, serialization.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Doğru/yanlış/cross-tenant, dört durum, normalization, old key, rate limit, no-store, hiçbir PII/code log yok.
+
+## Kabul kriterleri
+- [ ] Endpoint hesap gerektirmez
+- [ ] allowlist ve tenant test
+- [ ] H10 contract.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Public cancel, customer account, code recovery automation.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#98 — H7 — feature(api): Tenant rezervasyon liste/detay ve güvenli durum geçişleri</summary>
+
+# H7 — Görev tanımı
+
+**Sorumlu:** Mustafa  
+**Reviewer:** Eda  
+**Branch:** `feature/h7-tenant-reservation-management`  
+**Bağımlılıklar:** H2, H4, H5  
+**Öncelik / zorluk:** Kritik  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Tenant Admin rezervasyonlarını yönetir; onay/red/iptal atomik ve güvenli.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §3, §7, §8, §14; mevcut tenant guard ve Vehicle pagination
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. GET /tenant/reservations ve /:id; status,vehicleId,pickupFrom/To,createdFrom/To,page,limit; kararlı sort; F9 data/pagination ile mevcut items farkını yeni contract'ta açıkça çöz, eski endpoint bozma.
+2. Detay snapshot, müşteri iletişimi, extra, fiyat/depozito, timestamps; hash/raw code yok; exact code admin search F9 nihai route'da yok, bu seri dışında veya ayrı açık karar.
+3. POST /:id/confirm,reject,cancel; PENDING→CONFIRMED/REJECTED/CANCELLED, CONFIRMED→CANCELLED; terminal state ve tekrar 409; optional reason length, iç not public değil.
+4. Atomic conditional state update + H2 DB constraint, active vehicle ve time recheck; confirm vs reject/cancel/pasife alma race; karar admin id/timestamp audit.
+5. H4 event aynı transaction, rollback; cancel blokajı kaldırır; geçmiş pickup iptal kuralı ekip kararı; physical delete yok.
+6. Auth guard, 404 cross-tenant, 409 domain code, Swagger I7/H8/H9.
+
+## Öğrenme hedefleri
+State machine, transaction, CAS, conflict handling, pagination.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- A/B ve platform JWT
+- filters/count
+- valid/invalid state
+- parallel confirm overlap ve confirm/reject
+- cancel availability
+- outbox rollback
+- historical snapshot.
+
+## Kabul kriterleri
+- [ ] Beş endpoint
+- [ ] gerçek PostgreSQL concurrency E2E
+- [ ] atomik state+event
+- [ ] liste/detail contract ve güvenli mapper.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Customer CRUD, tracking search (ayrı karar), rental contract, physical reservation delete.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#99 — I4 — feature(web): Tenant lokasyon yönetimi ekranları</summary>
+
+# I4 — Görev tanımı
+
+**Sorumlu:** Eda  
+**Reviewer:** Mustafa  
+**Branch:** `feature/i4-location-management-ui`  
+**Bağımlılıklar:** I1; G6–G9 merge  
+**Öncelik / zorluk:** Orta  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Tenant panelinden lokasyon listeleme, ekleme, düzenleme, pasife alma ve silme.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §9; apps/web/app/tenant/(dashboard)/vehicles; app/api/tenant/vehicles; mevcut ortak UI
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. Mevcut dashboard green #13241f ve server auth; route önerisi /tenant/locations, /new, /[id]/edit; sidebar yalnız çalışan hedef.
+2. Shared typed DTO, BFF fixed internal API, HttpOnly access server-only, no-store, timeout, 401/403/404/409 safe mapping.
+3. Liste/pagination, type ve capability badge, form name/type/address/isActive/allowsPickup/allowsReturn, validation, create/edit reuse.
+4. Delete confirmation gerçek kaldırma, eski rezervasyon bilgisi korunur; pasif vs silme ayrımı; loading/empty/error/retry, mobile/accessibility.
+5. I5 ile ortak navigation değişikliklerini seri merge et.
+
+## Öğrenme hedefleri
+Next App Router, BFF, React form, API integration, accessibility.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Liste, valid/invalid form, edit prefill, delete conflict, 401, cross-tenant response, mobile, keyboard, BFF route test.
+
+## Kabul kriterleri
+- [ ] Gerçek API, reusable form, güvenli session, responsive, no mock success.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Public katalog, backend değişikliği, custom domain.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#100 — I5 — feature(web): Tenant ek hizmet yönetimi ekranları</summary>
+
+# I5 — Görev tanımı
+
+**Sorumlu:** Eda  
+**Reviewer:** Mustafa  
+**Branch:** `feature/i5-extra-service-management-ui`  
+**Bağımlılıklar:** I2, I4 (ortak navigasyon merge); G6–G9  
+**Öncelik / zorluk:** Orta  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Tenant'ın günlük/sabit hizmetlerini yönetebildiği paneli geliştir.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §10; mevcut VehicleForm ve tenant UI
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. /tenant/extra-services list/create/edit ve delete; existing layout ve BFF pattern.
+2. Typed enum, Decimal string input, currency, maxQuantity, status, açıklama; create/edit shared form; zero price valid, negative/precision invalid.
+3. PER_DAY/FIXED anlaşılır etiket, maxQuantity'nin stok olmadığını açıkla.
+4. Server error map ve loading/empty, 401/403/404/409; delete confirmation, soft delete sonucu listeden kaldır; pasif tekrar aktif edilebilir.
+5. Sidebar I4 sonrası, mobile ve erişilebilirlik, test.
+
+## Öğrenme hedefleri
+React controlled forms, Decimal UX, typed API, accessibility.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Price string roundtrip, zero, invalid quantity, form prefill, status/delete, timeout, auth, no duplicate submit.
+
+## Kabul kriterleri
+- [ ] Gerçek API ile CRUD
+- [ ] fiyat hassasiyeti
+- [ ] shared form ve testler.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Fiyat teklifi hesabı, public seçim, stok.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#101 — I6 — feature(web): Tenant bazlı public rezervasyon sitesi altyapısı</summary>
+
+# I6 — Görev tanımı
+
+**Sorumlu:** Eda  
+**Reviewer:** Mustafa  
+**Branch:** `feature/i6-public-booking-shell`  
+**Bağımlılıklar:** F9 #62; gerçek entegrasyon I3; G6–G9  
+**Öncelik / zorluk:** Orta-yüksek  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Admin panelinden ayrı public tenant site ve rezervasyon akışının ortak UI'si.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §4, §5, §6; apps/web/app/page.tsx ve app/layout.tsx
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. I3 slug/routing contract; public route group ve güvenli tenant fetch, farklı tenant cache/key ayrımı.
+2. Ortak responsive header/footer, şirket adı, rezervasyon/takip navigation; admin sidebar/cookie/auth taşınmaz.
+3. I8/I9/I10/H10 için ortak typed booking state ve component sınırları; kişisel veri veya tracking code localStorage/URL'ye yazılmaz.
+4. Demo gerekiyorsa fixture yalnız test/demo, canlı route sahte başarı göstermesin; I3 gerçek tenant info ile bağla.
+5. Public BFF sabit API origin, tenant scope, no-store hassas response, safe errors; public route erişilebilir ve unknown tenant 404.
+6. Custom logo/domain/tema yönetimi sonraki seri, mevcut default tasarım kullan.
+
+## Öğrenme hedefleri
+Next routing, server/client boundaries, state design, accessibility.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- İki slug farklı şirket
+- geçersiz tenant
+- no admin session dependency
+- mobile nav, keyboard
+- public state tenant değişince reset.
+
+## Kabul kriterleri
+- [ ] Public site shell gerçek tenant bağlamında
+- [ ] ortak route/types
+- [ ] tracking için H10 slot
+- [ ] testler.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Custom domain, CMS, auth, gerçek booking submit.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#102 — I7 — feature(web): Tenant rezervasyon listeleme ve filtreleme</summary>
+
+# I7 — Görev tanımı
+
+**Sorumlu:** Eda  
+**Reviewer:** Mustafa  
+**Branch:** `feature/i7-tenant-reservation-list`  
+**Bağımlılıklar:** H7, I5; G6–G9  
+**Öncelik / zorluk:** Orta  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Tenant yöneticisinin kendi rezervasyonlarını listeleyip filtreleyebilmesini sağla.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §7.1; mevcut vehicle-list-client, tenant-auth ve BFF
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. /tenant/reservations; mevcut auth/layout ve server-side BFF; H7 DTO/pagination sözleşmesini kullan.
+2. Status badge dört durum, müşteri/araç, alış/iade ve toplam currency; locale date/time, decimal display; PENDING talepler belirgin ama müsaitlik garantisi yok.
+3. Status, vehicle ve date filtreleri, page/limit, stable sort; eski filtre request yarışı/abort, empty/loading/error.
+4. H8 detay rotasına ancak mevcut olduğunda link (H8 ile ortak sözleşme; H8 başlamadan route scaffold varsa açıkça placeholder değil işlevsiz link saklı); H8 merge sonrası bağlantıyı doğrula, I7 tek başına tamamlanabilsin.
+5. Sidebar çalışan listeye, mobile table/card, keyboard; 401/403, no-store; no hash/PII unnecessary.
+
+## Öğrenme hedefleri
+Server pagination, state synchronization, typed data, BFF.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Filter/reset/pagination, empty, slow request race, 401, mobile
+- count tenant only, DTO contract.
+
+## Kabul kriterleri
+- [ ] Gerçek liste, doğru dört status ve filters
+- [ ] auth
+- [ ] H8 için link contract.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Detail/state actions, customer CRUD.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#103 — H8 — feature(web): Tenant rezervasyon detay ekranı</summary>
+
+# H8 — Görev tanımı
+
+**Sorumlu:** Mustafa  
+**Reviewer:** Eda  
+**Branch:** `feature/h8-tenant-reservation-detail`  
+**Bağımlılıklar:** H7, I7  
+**Öncelik / zorluk:** Orta  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Yöneticiye tek rezervasyonun güvenli ve tarihsel detayını sun.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §7.2; apps/web/app/tenant/(dashboard)/vehicles/[id]/page.tsx ve BFF detail route
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. /tenant/reservations/[id], server session ve fixed internal BFF, no-store; id validation ve 401/403/404/502.
+2. Snapshot müşteri iletişim, araç, pickup/return, extra, fiyat/depozito, status timestamps, internal reason yetkili alanda; code/hash gösterme.
+3. DTO type guards, loading/error, mobile grid ve erişilebilir başlıklar; I7 linki tamamla.
+4. H9 action slot ve status refresh contract; müşteri hesabı varmış gibi navigasyon yok.
+
+## Öğrenme hedefleri
+Server components, route params, safe serialization, historical data UI.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Valid detail, other tenant 404, malformed response, auth expiry, currency/date, snapshots vs catalog changes.
+
+## Kabul kriterleri
+- [ ] Gerçek detail ve liste bağlantısı
+- [ ] güvenli PII
+- [ ] responsive test.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+State transitions UI, customer management.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#104 — H9 — feature(web): Tenant rezervasyon onay, ret ve iptal akışları</summary>
+
+# H9 — Görev tanımı
+
+**Sorumlu:** Mustafa  
+**Reviewer:** Eda  
+**Branch:** `feature/h9-reservation-actions-ui`  
+**Bağımlılıklar:** H8, H7  
+**Öncelik / zorluk:** Orta  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Yetkili yöneticiye geçerli rezervasyon durum işlemlerini güvenli arayüzle sun.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §3, §7.3–7.5; existing admin application actions
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. PENDING confirm/reject/cancel; CONFIRMED cancel; terminal state none.
+2. Mevcut confirmation dialog yaklaşımını reuse; optional reason validate, iptal fiziksel silme değil; customer public cancel yok.
+3. BFF POST fixed action allowlist, server cookie, origin/CSRF yaklaşımı mevcut kodla uyumlu; double click prevent; 409 conflict/invalid state ayırt et, latest data refresh, stale status gösterme.
+4. Loading/disabled, success/error ve accessibility; mail queued olabilir, gönderildi iddia etme.
+5. I7 liste refresh/return davranışı ve H10 status görüntüsüyle uyum.
+
+## Öğrenme hedefleri
+State machine UX, optimistic vs authoritative update, mutation safety.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Her geçerli/geçersiz UI action, double submit, network unknown outcome, 409 overlap, 401, cancel refresh, terminal state.
+
+## Kabul kriterleri
+- [ ] Gerçek confirm/reject/cancel
+- [ ] güvenli auth
+- [ ] stale state ve conflict feedback
+- [ ] tests.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Backend state değişikliği, public cancel, delete.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#105 — H10 — feature(web): Hesapsız rezervasyon takip ekranı</summary>
+
+# H10 — Görev tanımı
+
+**Sorumlu:** Mustafa  
+**Reviewer:** Eda  
+**Branch:** `feature/h10-public-reservation-tracking-ui`  
+**Bağımlılıklar:** H6, I6  
+**Öncelik / zorluk:** Orta  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Müşteri yalnız kodla kendi rezervasyon durumunu görür.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §6; H6 track contract; I6 public shell
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. I6 public tenant route /.../track; code input format/normalization, paste ve erişilebilir label; POST body, no URL/query/localStorage/analytics/log.
+2. Public BFF no-store, fixed origin, correct tenant, 404 generic, 429 cooldown ve timeout; code response'ta tekrar gösterilmez.
+3. Dört status, make/model, pickup/return snapshot, rentalTotal/currency; no phone/email/DOB/plate/internal reason.
+4. Kullanıcı kodunu kaybettiyse tenant destek bilgisi (güvenli public contract varsa), otomatik recovery veya OTP yok.
+5. I10 başarı sayfasından yalnız navigasyon; kod aktarımı kalıcı storage/URL olmadan, gerekirse manuel paste.
+6. Responsive/keyboard, no admin cookie dependency.
+
+## Öğrenme hedefleri
+Capability UX, secure forms, cache policy, error handling.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Valid/invalid/cross tenant, all status, rate-limit, network, no-store, no PII, no URL code.
+
+## Kabul kriterleri
+- [ ] Accountless track gerçek API, safe data, responsive tests.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Login, public cancel, code recovery automation.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#106 — I8 — feature(web): Lokasyon, tarih ve müsait araç seçimi</summary>
+
+# I8 — Görev tanımı
+
+**Sorumlu:** Eda  
+**Reviewer:** Mustafa  
+**Branch:** `feature/i8-public-availability-ui`  
+**Bağımlılıklar:** I6, I3, H2  
+**Öncelik / zorluk:** Yüksek  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Müşteri lokasyon ve zaman seçerek gerçek müsait araçları listeler.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F9 §8, §12; I6 public route/state
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. Pickup/return bağımsız dropdown, capability filtreleri; date/time input, tenant/location IANA timezone dönüşümü (browser timezone varsayma), ISO offset contract, geçmiş ve invalid range UI.
+2. H2 GET availability gerçek API, debounce/abort ve stale result koruması; selected vehicle state değişen tarih/tenant ile reset.
+3. Public vehicle card allowlist marka/model/kategori/teknik ve günlük fiyat; medya altyapısı yoksa placeholder; plate/internal notes yok.
+4. Empty/failed/refresh, responsive, keyboard; listelenme onay garantisi değildir; I9'a stable selection interface.
+
+## Öğrenme hedefleri
+Date/time handling, asynchronous UI, typed API, accessibility.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Farklı pickup/return, invalid range, local/UTC, DST, no cars, stale response, currency, tenant switch.
+
+## Kabul kriterleri
+- [ ] Gerçek availability
+- [ ] doğru date/time
+- [ ] no fake status
+- [ ] accessible UI ve test.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Quote, customer form, submit, payment, photo upload.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#107 — I9 — feature(web): Ek hizmetler, müşteri formu ve fiyat teklifi</summary>
+
+# I9 — Görev tanımı
+
+**Sorumlu:** Eda  
+**Reviewer:** Mustafa  
+**Branch:** `feature/i9-public-booking-details-quote`  
+**Bağımlılıklar:** I8, H3, I3  
+**Öncelik / zorluk:** Yüksek  
+**Başlangıç kapısı:** F ve G serileri main'e merge edilip ilgili regresyonlar doğrulanmadan uygulamaya başlama. Bağımlı issue'lar da main'e merge edilmiş olmalı; açık branch kodunu varsayma.
+
+## Amaç
+Müşteri rezervasyon bilgilerini ve sunucu fiyat teklifini tamamlar.
+
+## Mevcut altyapı ve referanslar
+RentACar: Next.js App Router / React / NestJS / PostgreSQL / Prisma. Mevcut Tenant ve Platform Admin auth, Vehicle CRUD ve InvitationDelivery korunacak. F8/F9 tasarım dokümanları implementasyon değildir.
+- [F8](../blob/main/docs/architecture/customer-reservation-domain.md)
+- [F9](../blob/main/docs/architecture/reservation-lifecycle-and-api.md)
+- İlgili kaynak: F8 §3, §5, §8; F9 §5, §11
+- Güncel main, docs/team/PROJECT_STATUS.md, CONTRIBUTING.md, SETUP.md ve .github/pull_request_template.md okunmalı; öneri ile gerçek kod farklıysa önce ekipçe karara bağla.
+
+## Uygulama adımları
+1. Ek hizmet kataloğu aktif ve currency uyumlu; quantity 1..max, daily/fixed etiketi; seçimin değişmesi quote'u geçersiz kılar.
+2. firstName,lastName,phone,email,dateOfBirth zorunlu; flightNumber opsiyonel; date-only, pickup tarihinde 18 yaş UX, backend nihai.
+3. E-posta yazım hatasını azaltan tekrar kontrol/uyarı, doğrulama/OTP yok; form PII URL veya kalıcı storage'a yazılmaz.
+4. H3 POST quote, loading/error/stale race; rentalDays, vehicleTotal, extrasTotal, rentalTotal, deposit ayrı, decimal string; client kendi toplamını otorite yapmaz.
+5. I10'a typed payload ve latest quote contract; price change reconfirm davranışı; erişilebilir hata mesajı ve privacy notice placeholder değil, gerçek metin yayın öncesi kararlaştırılacak.
+
+## Öğrenme hedefleri
+Form validation, state invalidation, Decimal display, API contract.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Bu issue'yu alan ChatGPT/geliştirme asistanı: Birinci amacımız yazılım mühendisliği öğrenmek, yetkinlik kazanmak ve işe girebilecek seviyede bağımsız geliştirme yapabilmek; ikinci amacımız kaliteli, ileride satılabilir SaaS ürünü ve CV'de anlatılabilir gerçek deneyim. Görevi tek seferde hazır kod dökerek veya geliştirici yerine bitirerek ilerletme.
+1. İlk mesajda güncel main ve bağımlılıkları kontrol et; ilgili mevcut dosyaları ve mimariyi oku, eksik bilgileri açıkla. GitHub erişimi yoksa gerekli dosya/çıktıyı iste; uydurma. Yetkisiz repository değişikliği yapma.
+2. Önce kavramı Türkçe, somut örnekle öğret: ne, neden, nasıl; alternatifleri, güvenlik/performans/maintainability trade-off'larını anlat. Geliştiriciye mevcut kodun akışını ve ilgili dosya yollarını göster.
+3. Küçük bir adım seç; yalnız o adım için kod öner. Her yeni satırın/sözdiziminin, parametrelerin, tiplerin, çağrıların ve kullanılan tasarım kalıbının nedenini açıklayarak geliştiricinin kendisinin yazmasına fırsat ver. Bir sonraki adıma otomatik geçme; geliştiricinin kodunu/çıktısını inceleyip doğru olduğundan emin ol.
+4. Her adımda ilgili testleri/komutları göster, sonuçları yorumlat; hataları birlikte debug et. Güvenlik sınırlarını ve başarısız senaryoları mutlu akış kadar öğret. Kod ezberletme; alternatif çözümü geliştiriciye düşündür.
+5. Görev sonunda öğrendiklerini özetle, geliştiricinin mülakatta kendi sözleriyle anlatabileceği 3–5 teknik soru ve örnek cevap yönü ver; CV için gerçeğe uygun katkı özeti hazırla. Testler gerçekten çalışmadan başarılı deme.
+
+## Test senaryoları
+- Zorunlu alanlar, 18 boundary, extras quantity, currency, quote error, stale price, deposit ayrı, no PII persistence.
+
+## Kabul kriterleri
+- [ ] Gerçek quote
+- [ ] eksiksiz required form
+- [ ] güvenli state
+- [ ] I10 payload
+- [ ] responsive tests.
+- [ ] İlgili unit/integration veya UI testleri yazılmış; mevcut auth/vehicle regresyonları korunmuş.
+- [ ] TypeScript, lint, build ve ilgili test komutları gerçek sonuçlarla PR'da yer alıyor.
+- [ ] Reviewer tarafından incelenmiş, açık kararlar belgelenmiş, main'e merge edilmiş.
+
+## Kapsam dışı
+Rezervasyon gönderimi, payment, login, marketing consent varsayımı.
+
+## Güvenlik ve ekip kuralları
+- Müşteri hesabı, JWT/OTP/SMS veya online ödeme ekleme. Tenant Admin context sunucudan; public tenant I3 sözleşmesinden. Client tenantId/fiyatına güvenme. Hassas veri, secret ve tracking code loglanmaz.
+- Mevcut çalışan altyapıyı gereksiz refactor etme. Şema ve migration değişiklikleri sırayla merge edilir; çakışmada güncel main ile eşitle, migration geçmişini silme. Production/dev DB üzerinde migrate reset yok.
+- Her PR'da yalnız kendi PROJECT_STATUS satırını ve ekip tablosunu güncelle; PR açılırken In Review, merge doğrulanınca Done. ISSUE_HISTORY her feature PR'da düzenlenmez. 
+
+## PR / Local Setup / Team Actions
+- Ayrı branch ve PR, kapsam/karar/test özeti, Swagger (API ise) ve açık riskler. Reviewer'ın kontrol edebileceği örnek istek/ekran ve test çıktısı.
+- Migration varsa tam adı, hedef DB, apps/api altında prisma migrate deploy / generate adımlarını yaz; yoksa açıkça yok. Dependency/lockfile, env.example ve restart/manuel işlemleri ayrı belirt; secret paylaşma.
+- Backend: npx tsc --noEmit, npm run lint, npm run build, npm test; gerekli npm run test:e2e yalnız rentacar_test. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). İlgili komutları gerçek ortamda çalıştır; test edilemeyenleri belirt.
+- API contract değişirse ilgili frontend geliştiricisiyle önce uzlaş; kaynak dokümanları güncelle. PR açma/merge işlemi geliştiricinin açık onayına bağlı.
+
+</details>
+
+<details>
+<summary>#108 — I10 — feature(web): Hesapsız rezervasyon gönderimi, başarı ve uçtan uca regresyon</summary>
+
+# I10 — Hesapsız rezervasyon gönderimi, başarı ve uçtan uca regresyon
+
+**Sorumlu:** Eda
+**Reviewer:** Mustafa
+**Branch:** `feature/i10-public-reservation-submit`
+**Tür:** Frontend / Integration / Testing
+**Öncelik:** Yüksek
+**Bağımlılıklar:** I9 #107, H5 #96; tam entegrasyon için H7 #98, I7 #102, H9 #104, H10 #105. F/G serileri tamamlanıp main'e merge edilmeden uygulamaya başlama.
+
+## Amaç
+Hesapsız rezervasyonun gerçek API ile gönderilmesini, takip kodunun güvenli başarı ekranında sunulmasını ve uçtan uca rezervasyon akışının doğrulanmasını sağla. Müşteri hesabı yoktur; PENDING bir talep kesin onay değildir.
+
+## Mevcut altyapı ve referanslar
+- [F8](https://github.com/molmezses/RentACar/blob/main/docs/architecture/customer-reservation-domain.md), özellikle §12–15.
+- [F9](https://github.com/molmezses/RentACar/blob/main/docs/architecture/reservation-lifecycle-and-api.md), §5, §13–16.
+- I6 public shell, I8 seçim state'i, I9 customer form/quote, H5 idempotency ve response sözleşmesi.
+- Güncel main, PROJECT_STATUS.md, SETUP.md, CONTRIBUTING.md, PR template ve mevcut Next.js BFF örneklerini incele. Henüz geliştirilmemiş endpoint veya davranışı varsayma.
+
+## Uygulama adımları
+1. I9 typed request ve son quote ile review ekranı oluştur: araç, alış/iade tarih-saatleri ve lokasyonları, hizmetler, kiralama toplamı ve ayrı depozito. Müşterinin e-posta yazımını kontrol etmesine olanak ver; OTP veya doğrulama bağlantısı yok.
+2. POST /public/reservations için public tenant context'e bağlı BFF kullan; sabit internal API origin, request validation, timeout ve no-store. Admin cookie/token gerektirme. Client fiyatı veya tenantId değerini yetki/ücret kaynağı kabul etme.
+3. Bir rezervasyon niyeti için sabit idempotency key üret; çift tıklamayı engelle. Timeout veya belirsiz sunucu hatasında aynı payload ile aynı key tekrar kullanılmalı. Payload değişirse yeni key; önceki işlemin sonucu belirsizken yeni rezervasyonu körlemesine gönderme. H5 TTL/expiry politikasına uygun kullanıcı uyarısı sağla.
+4. HTTP 201 cevabını runtime doğrula. Takip kodunu başarı ekranında göster ve kopyalama imkânı sun. PENDING ve QUEUED ifadelerini anlaşılır göster; e-posta teslim edildi veya araç kesin ayrıldı deme. Kod URL, analytics, browser log veya kalıcı storage'a yazılmasın. Başarı sonrası müşteri form state'ini temizle; yenileme durumunda kodun tekrar görünmeyebileceğini bildir. H10 takip ekranına kodu URL'ye koymadan yönlendir.
+5. 400 alan validasyonu, 404 kaynak değişikliği, 409 fiyat/müsaitlik/idempotency çakışması, 429 limit, timeout/5xx için farklı güvenli UX; fiyat değiştiğinde güncel quote göster ve açık yeniden onay al. Loading/disabled, responsive, erişilebilir focus ve hata bildirimleri.
+6. İki tenant fixture ile create→admin list/detail→confirm/reject/cancel→track akışını doğrula. H4 fake email adapter ile müşteri ve tenant event'lerini kontrol et; gerçek müşteri adresine test maili gönderme. H5/H7 concurrency backend testlerini yeniden çalıştır; G9/auth regresyonlarını koru.
+7. README mevcut yeteneklerini yalnız gerçekten doğrulanan özelliklere göre güncelle; kalan production gates ve gizlilik/veri saklama risklerini yaz.
+
+## Öğrenme hedefleri
+Idempotent UX, HTTP status/error recovery, Next.js server/client sınırı, async state, request validation, accessibility, integration ve E2E regression testing.
+
+## Geliştirme sohbeti için zorunlu öğretici çalışma protokolü
+Birinci amaç yazılım mühendisliği öğrenmek, bağımsız kod yazabilmek, iş görüşmelerine hazırlanmak ve CV'de anlatılabilir gerçek deneyim kazanmak; ikinci amaç kaliteli, satılabilir, sürdürülebilir SaaS geliştirmek. Geliştirici yerine görevi bitirme veya tek seferde hazır kod dökme.
+- Önce güncel main, ilgili kaynak dosyalar ve bağımlılıkları incele; erişim yoksa dosya/çıktı iste, varsayma. GitHub'a izinsiz değişiklik yapma.
+- Her kavramı Türkçe örnekle açıkla: ne, neden, nasıl; alternatifleri ve trade-off'ları göster.
+- Küçük adımlarla ilerle; yalnız sıradaki adımın kodunu öner. Her yeni satırın, tipin, parametrenin, çağrının ve tasarım kalıbının nedenini açıkla. Geliştirici kendisi yazsın; kodu ve çıktıyı incelemeden sonraki adıma geçme.
+- Mutlu akış kadar güvenlik ve hata senaryolarını öğret; testleri birlikte çalıştır, sonucu yorumla, debug et.
+- Görev sonunda öğrenilenleri, 3–5 teknik mülakat sorusunu ve CV'ye yazılabilecek doğrulanmış katkıları özetle.
+
+## Test senaryoları
+- Valid submit ve PENDING success, takip kodu kopyalama.
+- Çift tıklama, timeout sonrası aynı key ile replay, farklı payload conflict.
+- Fiyat değişikliği, müsaitlik kaybı, 400/409/429/5xx, ağ hatası.
+- URL/storage/log içinde takip kodu veya PII yok.
+- Mail failure rezervasyonu kaybettirmez; QUEUED teslim anlamına gelmez.
+- İki tenant izolasyonu, confirm/reject/cancel ve tracking status.
+- Mobil/desktop, keyboard ve screen reader temel kontrolleri.
+
+## Kabul kriterleri
+- [ ] Gerçek hesap gerektirmeyen rezervasyon gönderimi çalışıyor.
+- [ ] Idempotency UI ve belirsiz ağ sonucu güvenli işleniyor.
+- [ ] Başarı ekranı kodu güvenli gösteriyor ve PENDING durumunu doğru anlatıyor.
+- [ ] Fiyat değişimi ve availability conflict doğru işleniyor.
+- [ ] Uçtan uca iki tenant senaryosu, auth ve Vehicle regresyonları doğrulanmış.
+- [ ] TypeScript, lint, build ve ilgili Vitest/E2E sonuçları PR'da.
+- [ ] README yalnız doğrulanmış yetenekleri gösteriyor.
+- [ ] Reviewer incelemesi ve main merge tamamlanmış.
+
+## Kapsam dışı
+Online ödeme, müşteri hesabı, OTP/SMS, native mobil uygulama, production deployment, public iptal.
+
+## PR / Local Setup / Team Actions
+Ayrı branch/PR; PROJECT_STATUS.md yalnız kendi satırları (In Review, merge sonrası Done). ISSUE_HISTORY her feature PR'da değiştirilmez. Migration/dependency/env değişikliği varsa tam ad ve kurulum adımları, yoksa açıkça yok; secret paylaşma. Web: npx tsc --noEmit, npm run lint, npm run build, npx vitest run (mevcut config doğrula). Backend ilgili testler ve npm run test:e2e yalnız rentacar_test. Gerçek sonuçları bildir; test edilmemiş işi başarılı gösterme. PR açma/merge için geliştiricinin açık onayı gerekir.
 
 </details>

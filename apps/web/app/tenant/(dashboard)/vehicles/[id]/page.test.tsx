@@ -390,7 +390,9 @@ describe("Vehicle fleet status management", () => {
       screen.getByText("Pasife alınma tarihi"),
     ).toBeInTheDocument();
 
-    expect(dialog).not.toHaveAttribute("open");
+    await waitFor(() => {
+      expect(dialog).not.toHaveAttribute("open");
+    });
   });
 
   it("başarılı aktif etme işleminde ekranı günceller", async () => {
@@ -553,7 +555,9 @@ describe("Vehicle fleet status management", () => {
         screen.queryByText("Pasife alınma tarihi"),
       ).not.toBeInTheDocument();
 
-      expect(dialog).not.toHaveAttribute("open");
+      await waitFor(() => {
+        expect(dialog).not.toHaveAttribute("open");
+      });
 
       expect(replaceMock).not.toHaveBeenCalled();
     },

@@ -162,3 +162,10 @@ export type VehicleDisplayData = Pick<
   | "currency"
   | "fleetStatus"
 >;
+
+// G8 - Tenant filo özeti API yanıtı
+export type VehicleSummary = {
+  totalVehicles: number;
+  activeVehicles: number;
+  inactiveVehicles: number;
+};

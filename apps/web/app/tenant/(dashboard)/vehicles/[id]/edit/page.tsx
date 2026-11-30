@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 
 import VehicleForm from "@/components/vehicles/VehicleForm";
@@ -21,10 +21,13 @@ import type {
     Vehicle,
     CreateVehicleInput,
     VehicleFormValues,
+    UpdateVehicleInput,
 } from "@/types/vehicle";
 
 import type { VehicleValidationErrors } from "@/lib/vehicles/validation";
 import { mapVehicleApiErrors } from "@/lib/vehicles/error-utils";
+import VehicleUpdateConfirmationDialog from "@/components/vehicles/VehicleUpdateConfirmationDialog";
+
 
 //2 asenkron işlem var
 //GET: araç bilgilerini yükleme
@@ -43,6 +46,12 @@ export default function TenantVehicleEditPage() {
 
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const [pendingUpdate, setPendingUpdate] =
+        useState<UpdateVehicleInput | null>(null);
+
+    const [isUpdateSuccessful, setIsUpdateSuccessful] =
+        useState(false);
+
     const [submitError, setSubmitError] =
         useState<string | null>(null);
 
@@ -50,6 +59,13 @@ export default function TenantVehicleEditPage() {
         useState<VehicleValidationErrors>({});
 
     const submittingRef = useRef(false);
+
+    useLayoutEffect(() => {
+        return () => {
+            setPendingUpdate(null);
+            setIsUpdateSuccessful(false);
+        };
+    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -113,8 +129,25 @@ export default function TenantVehicleEditPage() {
         };
     }, [id, router]);
 
-    async function handleSubmit(values: CreateVehicleInput) {
-        if (submittingRef.current || !vehicle || vehicle.id !== id) {
+    //yönlendirme için zamanlayıcı
+    useEffect(() => {
+        if (!isUpdateSuccessful) return;
+
+        const timeoutId = window.setTimeout(() => {
+            router.push(`/tenant/vehicles/${encodeURIComponent(id)}`);
+        }, 3000);
+
+        return () => {
+            window.clearTimeout(timeoutId);
+        };
+    }, [isUpdateSuccessful, id, router]);
+
+    //Değişiklikleri belirler ve onaya hazırlar.
+    function handleSubmit(values: CreateVehicleInput) {
+        if (submittingRef.current ||
+            isUpdateSuccessful ||
+            !vehicle ||
+            vehicle.id !== id) {
             return;
         }
 
@@ -133,6 +166,19 @@ export default function TenantVehicleEditPage() {
             );
             return;
         }
+        setPendingUpdate(updateInput);
+    }
+    //Onaylanan değişiklikleri backend'e gönderir.
+    async function handleConfirmUpdate() {
+        if (submittingRef.current ||
+            isUpdateSuccessful ||
+            !pendingUpdate ||
+            !vehicle ||
+            vehicle.id !== id) {
+            return;
+        }
+
+        const updateInput = pendingUpdate;
 
         submittingRef.current = true;
         setIsSubmitting(true);
@@ -140,7 +186,7 @@ export default function TenantVehicleEditPage() {
         try {
             await updateVehicle(id, updateInput);
 
-            router.push(`/tenant/vehicles/${encodeURIComponent(id)}`);
+            setIsUpdateSuccessful(true);
         } catch (error) {
             if (error instanceof VehicleApiError) {
                 if (error.status === 401) {
@@ -168,10 +214,19 @@ export default function TenantVehicleEditPage() {
                     "Araç güncellenirken beklenmeyen bir hata oluştu.",
                 );
             }
-
+        } finally {
+            setPendingUpdate(null);
             submittingRef.current = false;
             setIsSubmitting(false);
         }
+    }
+    //Onay bekleyen işlemi iptal eder.
+    function handleCancelUpdate() {
+        if (submittingRef.current) {
+            return;
+        }
+
+        setPendingUpdate(null);
     }
 
     function handleFieldChange(field: keyof VehicleFormValues) {
@@ -218,6 +273,38 @@ export default function TenantVehicleEditPage() {
 
     return (
         <div className="w-full min-w-0 px-5 py-6 md:px-8 xl:px-10">
+            {isUpdateSuccessful && (
+                <div
+                    role="status"
+                    className="fixed right-4 top-20 z-50 flex max-w-[calc(100%-2rem)] items-start gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-lg sm:right-8"
+                >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                        <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-6 w-6"
+                        >
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="m8 12 3 3 5-6" />
+                        </svg>
+                    </div>
+
+                    <div>
+                        <p className="text-sm font-semibold text-emerald-800">
+                            Araç başarıyla güncellendi.
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                            Araç detay sayfasına yönlendiriliyorsunuz.
+                        </p>
+                    </div>
+                </div>
+            )}
             <div className="mx-auto max-w-5xl space-y-6">
                 <div>
                     <h1 className="text-2xl font-semibold text-[#172e26]">
@@ -243,7 +330,7 @@ export default function TenantVehicleEditPage() {
                     initialValues={vehicleToFormValues(vehicle)}
                     onSubmit={handleSubmit}
                     onCancel={handleCancel}
-                    isSubmitting={isSubmitting}
+                    isSubmitting={isSubmitting || isUpdateSuccessful}
                     serverErrors={serverErrors}
                     onFieldChange={handleFieldChange}
                     submitLabel={
@@ -251,6 +338,15 @@ export default function TenantVehicleEditPage() {
                             ? "Kaydediliyor..."
                             : "Değişiklikleri Kaydet"
                     }
+                />
+
+                <VehicleUpdateConfirmationDialog
+                    open={pendingUpdate !== null}
+                    vehicleName={`${vehicle.make} ${vehicle.model}`}
+                    plate={vehicle.plate}
+                    loading={isSubmitting}
+                    onConfirm={handleConfirmUpdate}
+                    onCancel={handleCancelUpdate}
                 />
             </div>
         </div>

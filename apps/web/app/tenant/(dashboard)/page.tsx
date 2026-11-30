@@ -3,6 +3,10 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 
 import { getTenantAdmin } from "./tenant-auth";
+import FleetSummary from "@/components/dashboard/FleetSummary";
+import FleetSummarySkeleton from "@/components/dashboard/FleetSummarySkeleton";
+import { getVehicleSummary } from "@/lib/server/vehicle-summary";
+import DashboardManagementCards from "@/components/dashboard/DashboardManagementCards";
 
 type TenantProfile = {
   id: string;
@@ -74,6 +78,12 @@ async function getTenantProfile(
   }
 }
 
+async function TenantFleetSummary() {
+  const summary = await getVehicleSummary();
+
+  return <FleetSummary summary={summary} />;
+}
+
 async function TenantOverviewContent() {
   const admin = await getTenantAdmin();
 
@@ -95,62 +105,13 @@ async function TenantOverviewContent() {
         </p>
       </section>
 
+      {/* FİLO ÖZETİ */}
+      <Suspense fallback={<FleetSummarySkeleton />}>
+        <TenantFleetSummary />
+      </Suspense>
+
       {/* YÖNETİM KARTLARI */}
-      <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-2xl">
-            🚗
-          </div>
-
-          <h2 className="text-base font-semibold">
-            Araç Yönetimi
-          </h2>
-
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Filonuzdaki araçları görüntüleyin ve yönetin.
-          </p>
-
-          <p className="mt-5 text-xs font-medium text-emerald-700">
-            Yakında
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-2xl">
-            📅
-          </div>
-
-          <h2 className="text-base font-semibold">
-            Rezervasyonlar
-          </h2>
-
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Kiralama taleplerini ve rezervasyonları takip edin.
-          </p>
-
-          <p className="mt-5 text-xs font-medium text-emerald-700">
-            Yakında
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-sky-50 text-2xl">
-            👥
-          </div>
-
-          <h2 className="text-base font-semibold">
-            Müşteriler
-          </h2>
-
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Müşteri kayıtlarını ve kiralama geçmişini yönetin.
-          </p>
-
-          <p className="mt-5 text-xs font-medium text-emerald-700">
-            Yakında
-          </p>
-        </div>
-      </section>
+      <DashboardManagementCards />
 
       {/* HESAP BİLGİLERİ */}
       <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">

@@ -74,7 +74,7 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#67](https://github.com/molmezses/RentACar/issues/67) | G5   | Gerçek create/edit entegrasyonu                                        | Done |
 | [#68](https://github.com/molmezses/RentACar/issues/68) | G6   | Aktif/pasif UI                                                         | Done         |
 | [#69](https://github.com/molmezses/RentACar/issues/69) | G7   | Filo özeti API                                                         | Done         |
-| [#70](https://github.com/molmezses/RentACar/issues/70) | G8 | Dashboard filo özeti | In Review |
+| [#70](https://github.com/molmezses/RentACar/issues/70) | G8 | Dashboard filo özeti | Done |
 | [#71](https://github.com/molmezses/RentACar/issues/71) | G9   | UI ve entegrasyon regresyon testleri                                   | Backlog      |
 
 | [#89](https://github.com/molmezses/RentACar/issues/89) | H1 | Rezervasyon domain modelleri ve tenant bütünlüğü | Backlog |
@@ -103,4 +103,4 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | Geliştirici | Aktif issue                                     | Durum       |
 | ----------- | ----------------------------------------------- | ----------- |
 | Mustafa | — | F serisi Done |
-| Eda | G8 — #70 — Tenant Dashboard filo özeti | In Review |
+| Eda | G8 — #70 — Tenant Dashboard filo özeti | Done |

@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 
-import { fetchVehicleById, VehicleApiError } from "@/lib/vehicles/api";
+import { fetchVehicleById, VehicleApiError, updateVehicleStatus } from "@/lib/vehicles/api";
 import VehicleStatusBadge from "@/components/vehicles/VehicleStatusBadge";
-import type { Vehicle } from "@/types/vehicle";
+import type { Vehicle, FleetStatus, } from "@/types/vehicle";
+import VehicleStatusConfirmationDialog from "@/components/vehicles/VehicleStatusConfirmationDialog";
+
 type VehicleDetailData = Omit<Vehicle, "tenantId">;
 
 const categories: Record<Vehicle["category"], string> = {
@@ -296,8 +298,8 @@ function VehicleGalleryPlaceholder() {
             aria-label={`${index + 1}. görseli göster`}
             aria-pressed={activeImage === index}
             className={`min-w-0 overflow-hidden rounded-lg border-2 p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17674c] sm:p-2 ${activeImage === index
-                ? "border-[#17674c] bg-[#eef5ef]"
-                : "border-slate-200 bg-[#f8faf9] hover:border-slate-400"
+              ? "border-[#17674c] bg-[#eef5ef]"
+              : "border-slate-200 bg-[#f8faf9] hover:border-slate-400"
               }`}
           >
             <div className="flex h-16 items-center justify-center sm:h-24">
@@ -432,12 +434,27 @@ function VehicleDetail({ vehicle }: { vehicle: VehicleDetailData }) {
 
 export default function TenantVehicleDetailPage() {
   const { id } = useParams<{ id: string }>();
-
+  const router = useRouter();
   const [vehicle, setVehicle] = useState<VehicleDetailData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+
+  const [pendingStatus, setPendingStatus] =
+    useState<FleetStatus | null>(null);
+
+  const [isStatusUpdating, setIsStatusUpdating] =
+    useState(false);
+
+  const [statusError, setStatusError] =
+    useState<string | null>(null);
+
+  const [statusSuccess, setStatusSuccess] =
+    useState<string | null>(null);
+
+  const statusUpdatingRef = useRef(false);
+  const statusRequestVersionRef = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -449,8 +466,14 @@ export default function TenantVehicleDetailPage() {
       setErrorStatus(null);
 
       try {
-        const result = await fetchVehicleById(id, controller.signal);
-        if (!controller.signal.aborted) setVehicle(result);
+        const result = await fetchVehicleById(
+          id,
+          controller.signal,
+        );
+
+        if (!controller.signal.aborted) {
+          setVehicle(result);
+        }
       } catch (err) {
         if (controller.signal.aborted) return;
 
@@ -461,13 +484,127 @@ export default function TenantVehicleDetailPage() {
           setError("Beklenmeyen bir hata oluştu.");
         }
       } finally {
-        if (!controller.signal.aborted) setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setPendingStatus(null);
+          setStatusError(null);
+          setStatusSuccess(null);
+          setIsLoading(false);
+        }
       }
     }
 
     void loadVehicle();
-    return () => controller.abort();
+
+    return () => {
+      controller.abort();
+      statusRequestVersionRef.current += 1;
+    };
   }, [id, retryCount]);
+
+  function handleStatusChangeRequest() {
+    //Araç bilgileri henüz yüklenmemişse.Durum değiştirme işlemi devam ediyorsa.Eş zamanlı başka bir durum değiştirme isteği başlatılmışsa fonksiyon durdurulur
+    if (
+      !vehicle ||
+      isStatusUpdating ||
+      statusUpdatingRef.current
+    ) {
+      return;
+    }
+
+    setStatusError(null);
+    setStatusSuccess(null);
+
+    //Mevcut durumun tersini alıyoruz. Activese Inactive olmalı Inactivse Active olmalı
+    const nextStatus: FleetStatus =
+      vehicle.fleetStatus === "ACTIVE"
+        ? "INACTIVE"
+        : "ACTIVE";
+
+    setPendingStatus(nextStatus);
+  }
+
+  //Kullanıcı onay pencersinde Vazgeç butonuna basarsa bu fonksiyon çalışıcak
+  function handleStatusChangeCancel() {
+    if (statusUpdatingRef.current) {
+      return;
+    }
+
+    setPendingStatus(null);
+  }
+
+  async function handleStatusChangeConfirm() {
+    if (
+      !vehicle ||
+      pendingStatus === null ||
+      statusUpdatingRef.current
+    ) {
+      return;
+    }
+
+    const targetStatus = pendingStatus;
+    const vehicleId = vehicle.id;
+    const requestVersion = ++statusRequestVersionRef.current;
+
+    //çift istek gönderilmesini engeller
+    statusUpdatingRef.current = true;
+    setIsStatusUpdating(true);
+    setStatusError(null);
+    setStatusSuccess(null);
+
+    try {
+      const updatedVehicle = await updateVehicleStatus(
+        vehicleId,
+        {
+          fleetStatus: targetStatus,
+        },
+      );
+
+      if (requestVersion !== statusRequestVersionRef.current) {
+        return;
+      }
+
+      setVehicle(updatedVehicle);
+
+      setStatusSuccess(
+        targetStatus === "ACTIVE"
+          ? "Araç başarıyla aktif edildi."
+          : "Araç başarıyla pasife alındı.",
+      );
+    } catch (error) {
+      if (requestVersion !== statusRequestVersionRef.current) {
+        return;
+      }
+
+      if (error instanceof VehicleApiError) {
+        if (error.status === 401) {
+          router.replace("/tenant/session");
+          return;
+        }
+
+        setStatusError(
+          error.status === 0 || error.status === 502
+            ? "İşlem sonucu doğrulanamadı. Güncel araç durumunu görmek için sayfayı yenileyin."
+            : error.message,
+        );
+      } else {
+        setStatusError(
+          "Beklenmeyen bir hata oluştu. Lütfen araç durumunu kontrol edin.",
+        );
+      }//İşlem başarılı da olsa başarısız da olsa finally bloğu çalışır. Böylece loading durumunun ve onay penceresinin açık kalmasını önlüyoruz.
+    } finally {
+      statusUpdatingRef.current = false;
+
+      setIsStatusUpdating(false);
+
+      if (
+        requestVersion === statusRequestVersionRef.current
+      ) {
+        setPendingStatus(null);
+      } else {
+        setRetryCount((count) => count + 1);
+      }
+    }
+  }
 
   return (
     <main className="mx-auto w-full min-w-0 max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -497,32 +634,100 @@ export default function TenantVehicleDetailPage() {
           <span>Araç Listesine Dön</span>
         </Link>
 
-        {vehicle && !isLoading && !error && (
-          <Link
-            href={`/tenant/vehicles/${encodeURIComponent(vehicle.id)}/edit`}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#17674c] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#12543d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17674c]"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-              <path d="M16 5l3 3" />
-              <path d="M18 3a2.12 2.12 0 0 1 3 3L10 17l-4 1 1-4Z" />
-            </svg>
-            <span>Düzenle</span>
-          </Link>
-        )}
 
+        {vehicle && !isLoading && !error && (
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleStatusChangeRequest}
+              disabled={
+                isStatusUpdating ||
+                pendingStatus !== null
+              }
+              aria-busy={isStatusUpdating}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${vehicle.fleetStatus === "ACTIVE"
+                ? "border-red-200 bg-white text-red-700 hover:bg-red-50 focus-visible:outline-red-700"
+                : "border-emerald-200 bg-white text-[#17674c] hover:bg-emerald-50 focus-visible:outline-[#17674c]"
+                }`}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className={isStatusUpdating ? "animate-spin" : undefined}
+              >
+                {isStatusUpdating ? (
+                  <path d="M12 3a9 9 0 1 1-9 9" />
+                ) : (
+                  <>
+                    <circle cx="12" cy="12" r="9" />
+
+                    {vehicle.fleetStatus === "ACTIVE" ? (
+                      <path d="M8 12h8" />
+                    ) : (
+                      <path d="m8 12 3 3 5-6" />
+                    )}
+                  </>
+                )}
+              </svg>
+
+              <span>
+                {isStatusUpdating
+                  ? "Güncelleniyor..."
+                  : vehicle.fleetStatus === "ACTIVE"
+                    ? "Pasife Al"
+                    : "Aktif Et"}
+              </span>
+            </button>
+
+            <Link
+              href={`/tenant/vehicles/${encodeURIComponent(vehicle.id)}/edit`}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#17674c] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#12543d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17674c]"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M16 5l3 3" />
+                <path d="M18 3a2.12 2.12 0 0 1 3 3L10 17l-4 1 1-4Z" />
+              </svg>
+              <span>Düzenle</span>
+            </Link>
+          </div>
+        )}
       </nav>
+      {!isLoading && statusSuccess && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+        >
+          {statusSuccess}
+        </div>
+      )}
+      {!isLoading && statusError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+        >
+          {statusError}
+        </div>
+      )}
       {isLoading ? (
         <div role="status" className="space-y-5">
           <div className="h-44 animate-pulse rounded-2xl bg-slate-200" />
@@ -573,7 +778,18 @@ export default function TenantVehicleDetailPage() {
           </div>
         </section>
       ) : vehicle ? (
-        <VehicleDetail vehicle={vehicle} />
+        <>
+          <VehicleDetail vehicle={vehicle} />
+
+          <VehicleStatusConfirmationDialog
+            targetStatus={pendingStatus}
+            vehicleName={`${vehicle.make} ${vehicle.model}`}
+            plate={vehicle.plate}
+            loading={isStatusUpdating}
+            onConfirm={handleStatusChangeConfirm}
+            onCancel={handleStatusChangeCancel}
+          />
+        </>
       ) : null}
     </main>
   );

@@ -73,7 +73,7 @@ function CarPlaceholder() {
   );
 }
 
-export default function VehicleCard({ vehicle, onSelect,onEdit,
+export default function VehicleCard({ vehicle, onSelect, onEdit,
 }: VehicleCardProps) {
   const price = new Intl.NumberFormat("tr-TR", {
     style: "currency",
@@ -115,11 +115,10 @@ export default function VehicleCard({ vehicle, onSelect,onEdit,
         </div>
 
         <span
-          className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium ${
-            vehicle.fleetStatus === "ACTIVE"
+          className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium ${vehicle.fleetStatus === "ACTIVE"
               ? "bg-emerald-50 text-emerald-700"
-              : "bg-slate-100 text-slate-600"
-          }`}
+              : "bg-red-50 text-red-700"
+            }`}
         >
           {vehicle.fleetStatus === "ACTIVE" ? "Aktif" : "Pasif"}
         </span>
@@ -152,16 +151,16 @@ export default function VehicleCard({ vehicle, onSelect,onEdit,
         <div className="px-4 py-5 sm:px-5 sm:py-6">{cardContent}</div>
       )}
 
-        {onEdit && (
-          <button
-            type="button"
-            onClick={() => onEdit(vehicle.id)}
-            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#17674c] hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:text-sm"
-          >
-            Düzenle
-            <span aria-hidden="true">›</span>
-          </button>
-        )}
+      {onEdit && (
+        <button
+          type="button"
+          onClick={() => onEdit(vehicle.id)}
+          className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#17674c] hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:text-sm"
+        >
+          Düzenle
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
     </article>
   );
 }

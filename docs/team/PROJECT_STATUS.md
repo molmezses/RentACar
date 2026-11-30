@@ -1,6 +1,6 @@
 # RentACar — Project Status
 
-**Durum tarihi:** 28 Kasım 2026 · **Aktif seriler:** G · **Planlanan seriler:** H / I
+**Durum tarihi:** 30 Kasım 2026 · **Aktif seriler:** G · **Planlanan seriler:** H / I
 Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](../../README.md), ayrıntılı görevler [ISSUE_HISTORY](ISSUE_HISTORY.md) dosyasındadır. Güncel `main`, GitHub Projects ve PR kayıtları doğrulama kaynağıdır.
 
 ## 1. Zorunlu ekip kuralları
@@ -72,7 +72,7 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#65](https://github.com/molmezses/RentACar/issues/65) | G3   | Gerçek listeleme API entegrasyonu                                      | Done         |
 | [#66](https://github.com/molmezses/RentACar/issues/66) | G4   | Aktif/pasif API                                                        | Done         |
 | [#67](https://github.com/molmezses/RentACar/issues/67) | G5   | Gerçek create/edit entegrasyonu                                        | Done |
-| [#68](https://github.com/molmezses/RentACar/issues/68) | G6   | Aktif/pasif UI                                                         | In Progress |
+| [#68](https://github.com/molmezses/RentACar/issues/68) | G6   | Aktif/pasif UI                                                         | In Review    |
 | [#69](https://github.com/molmezses/RentACar/issues/69) | G7   | Filo özeti API                                                         | Backlog      |
 | [#70](https://github.com/molmezses/RentACar/issues/70) | G8   | Dashboard filo özeti                                                   | Backlog      |
 | [#71](https://github.com/molmezses/RentACar/issues/71) | G9   | UI ve entegrasyon regresyon testleri                                   | Backlog      |
@@ -103,4 +103,4 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | Geliştirici | Aktif issue                                     | Durum       |
 | ----------- | ----------------------------------------------- | ----------- |
 | Mustafa | — | F serisi Done |
-| Eda | G6 — #68 — Vehicle aktif/pasif UI | In Progress |
+| Eda | G6 — #68 — Vehicle aktif/pasif UI | In Review |

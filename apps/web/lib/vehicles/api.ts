@@ -7,6 +7,7 @@ import type {
   Vehicle,
   CreateVehicleInput,
   UpdateVehicleInput,
+  UpdateVehicleStatusInput,
 } from "@/types/vehicle";
 
 //Backenda gönderilebilecek filtreleri Typescripte tanımladık
@@ -319,4 +320,30 @@ export async function updateVehicle(
     },
     "Araç güncellenirken bir hata oluştu.",
   );
+}
+
+
+// Mevcut aracın filo durumunu günceller.
+export async function updateVehicleStatus(
+    id: string,
+    input: UpdateVehicleStatusInput,
+): Promise<Omit<Vehicle, "tenantId">> {
+    if (!id.trim()) {
+        throw new VehicleApiError(
+            "Araç kimliği belirtilmedi.",
+            400,
+        );
+    }
+
+    return requestVehicle(
+        `/api/tenant/vehicles/${encodeURIComponent(id)}/status`,
+        {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(input),
+        },
+        "Araç durumu güncellenirken bir hata oluştu.",
+    );
 }

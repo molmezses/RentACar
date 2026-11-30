@@ -7,6 +7,7 @@ import {
   createVehicle,
   updateVehicle,
   VehicleApiError,
+  updateVehicleStatus,
 } from "./api";
 
 import type { CreateVehicleInput } from "@/types/vehicle";
@@ -523,4 +524,210 @@ it("iptal edilen isteği bağlantı hatasına dönüştürmez", async () => {
     fetchVehicle("vehicle-1", controller.signal),
   ).rejects.toBe(abortError);
 });
+});
+
+
+describe("updateVehicleStatus", () => {
+  it.each(["ACTIVE", "INACTIVE"] as const)(
+    "araç durumunu %s olarak günceller",
+    async (fleetStatus) => {
+      const input = { fleetStatus };
+
+      const updatedVehicle = {
+        ...vehicleResponse,
+        fleetStatus,
+        deactivatedAt:
+          fleetStatus === "INACTIVE"
+            ? "2026-11-30T12:00:00.000Z"
+            : null,
+        updatedAt: "2026-11-30T12:00:00.000Z",
+      };
+
+      const fetchMock = vi.fn().mockResolvedValue(
+        Response.json(updatedVehicle, {
+          status: 200,
+        }),
+      );
+
+      vi.stubGlobal("fetch", fetchMock);
+
+      const result = await updateVehicleStatus(
+        "vehicle-1",
+        input,
+      );
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/tenant/vehicles/vehicle-1/status",
+        expect.objectContaining({
+          method: "PATCH",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(input),
+        }),
+      );
+
+      expect(result).toEqual(updatedVehicle);
+    },
+  );
+
+  it("araç kimliğini URL içerisinde encode eder", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({
+        ...vehicleResponse,
+        id: "vehicle/123",
+        fleetStatus: "INACTIVE",
+        deactivatedAt: "2026-11-30T12:00:00.000Z",
+      }),
+    );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    await updateVehicleStatus("vehicle/123", {
+      fleetStatus: "INACTIVE",
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/tenant/vehicles/vehicle%2F123/status",
+      expect.any(Object),
+    );
+  });
+
+  it.each(["", "   "])(
+    "boş araç kimliğini reddeder: %j",
+    async (id) => {
+      const fetchMock = vi.fn();
+
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(
+        updateVehicleStatus(id, {
+          fleetStatus: "INACTIVE",
+        }),
+      ).rejects.toMatchObject({
+        name: "VehicleApiError",
+        status: 400,
+        message: "Araç kimliği belirtilmedi.",
+      });
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([400, 401, 403, 404, 409, 502])(
+    "HTTP %i hata kodunu korur",
+    async (status) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          Response.json(
+            {
+              message: "Araç durumu güncellenemedi.",
+            },
+            { status },
+          ),
+        ),
+      );
+
+      await expect(
+        updateVehicleStatus("vehicle-1", {
+          fleetStatus: "INACTIVE",
+        }),
+      ).rejects.toMatchObject({
+        name: "VehicleApiError",
+        status,
+        message: "Araç durumu güncellenemedi.",
+      });
+    },
+  );
+
+  it("bağlantı hatalarını yönetir", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(
+        new TypeError("Failed to fetch"),
+      ),
+    );
+
+    await expect(
+      updateVehicleStatus("vehicle-1", {
+        fleetStatus: "INACTIVE",
+      }),
+    ).rejects.toMatchObject({
+      name: "VehicleApiError",
+      status: 0,
+      message:
+        "Araç servisine bağlanılamadı. Lütfen tekrar deneyin.",
+    });
+  });
+
+  it("JSON olmayan hata yanıtında varsayılan mesajı kullanır", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("Internal Server Error", {
+          status: 502,
+        }),
+      ),
+    );
+
+    await expect(
+      updateVehicleStatus("vehicle-1", {
+        fleetStatus: "INACTIVE",
+      }),
+    ).rejects.toMatchObject({
+      name: "VehicleApiError",
+      status: 502,
+      message:
+        "Araç durumu güncellenirken bir hata oluştu.",
+    });
+  });
+
+  it("geçersiz JSON içeren başarılı yanıtı reddeder", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("Invalid JSON", {
+          status: 200,
+        }),
+      ),
+    );
+
+    await expect(
+      updateVehicleStatus("vehicle-1", {
+        fleetStatus: "INACTIVE",
+      }),
+    ).rejects.toMatchObject({
+      name: "VehicleApiError",
+      status: 502,
+      message:
+        "Araç servisinden geçersiz yanıt alındı.",
+    });
+  });
+
+  it("eksik araç bilgisi içeren başarılı yanıtı reddeder", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          fleetStatus: "INACTIVE",
+        }),
+      ),
+    );
+
+    await expect(
+      updateVehicleStatus("vehicle-1", {
+        fleetStatus: "INACTIVE",
+      }),
+    ).rejects.toMatchObject({
+      name: "VehicleApiError",
+      status: 502,
+      message:
+        "Araç bilgileri beklenen biçimde değil.",
+    });
+  });
 });

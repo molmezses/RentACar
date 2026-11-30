@@ -14,12 +14,14 @@ import {
 import { UpdateVehicleDto } from "./dto/update-vehicle.dto.js";
 import { CreateVehicleDto } from "./dto/create-vehicle.dto.js";
 
+
 describe("VehiclesService", () => {
   const findMany = vi.fn();
   const count = vi.fn();
   const findFirst = vi.fn();
   const updateMany = vi.fn();
   const create = vi.fn();
+  const groupBy = vi.fn();
 
   const prisma = {
     vehicle: {
@@ -28,6 +30,7 @@ describe("VehiclesService", () => {
       findFirst,
       create,
       updateMany,
+      groupBy,
     },
   } as unknown as PrismaService;
 
@@ -77,6 +80,7 @@ describe("VehiclesService", () => {
     findFirst.mockResolvedValue(null);
     create.mockResolvedValue(createVehicle());
     updateMany.mockResolvedValue({ count: 0 });
+    groupBy.mockResolvedValue([]);
   });
 
   describe("findAllForTenant", () => {
@@ -260,6 +264,143 @@ describe("VehiclesService", () => {
       expect(result.pagination.total).toBe(1);
     });
   });
+
+  describe("getSummaryForTenant", () => {
+  it("toplam, aktif ve pasif araç sayılarını doğru hesaplar", async () => {
+    groupBy.mockResolvedValue([
+      {
+        fleetStatus: "ACTIVE",
+        _count: { _all: 9 },
+      },
+      {
+        fleetStatus: "INACTIVE",
+        _count: { _all: 3 },
+      },
+    ]);
+
+    const result = await service.getSummaryForTenant("tenant_a");
+
+    expect(result).toEqual({
+      totalVehicles: 12,
+      activeVehicles: 9,
+      inactiveVehicles: 3,
+    });
+  });
+
+  it("groupBy sorgusunda Tenant filtresini zorunlu olarak uygular", async () => {
+    await service.getSummaryForTenant("tenant_a");
+
+    expect(groupBy).toHaveBeenCalledExactlyOnceWith({
+      by: ["fleetStatus"],
+      where: {
+        tenantId: "tenant_a",
+      },
+      _count: {
+        _all: true,
+      },
+    });
+  });
+
+  it("farklı Tenant kimliğini doğru şekilde sorguya aktarır", async () => {
+    await service.getSummaryForTenant("tenant_b");
+
+    expect(groupBy).toHaveBeenCalledExactlyOnceWith({
+      by: ["fleetStatus"],
+      where: {
+        tenantId: "tenant_b",
+      },
+      _count: {
+        _all: true,
+      },
+    });
+  });
+
+  it("boş filoda bütün sayıları sıfır olarak döndürür", async () => {
+    groupBy.mockResolvedValue([]);
+
+    const result = await service.getSummaryForTenant("tenant_a");
+
+    expect(result).toEqual({
+      totalVehicles: 0,
+      activeVehicles: 0,
+      inactiveVehicles: 0,
+    });
+  });
+
+  it("yalnızca aktif araçlar varsa pasif araç sayısını sıfır döndürür", async () => {
+    groupBy.mockResolvedValue([
+      {
+        fleetStatus: "ACTIVE",
+        _count: { _all: 5 },
+      },
+    ]);
+
+    const result = await service.getSummaryForTenant("tenant_a");
+
+    expect(result).toEqual({
+      totalVehicles: 5,
+      activeVehicles: 5,
+      inactiveVehicles: 0,
+    });
+  });
+
+  it("yalnızca pasif araçlar varsa aktif araç sayısını sıfır döndürür", async () => {
+    groupBy.mockResolvedValue([
+      {
+        fleetStatus: "INACTIVE",
+        _count: { _all: 7 },
+      },
+    ]);
+
+    const result = await service.getSummaryForTenant("tenant_a");
+
+    expect(result).toEqual({
+      totalVehicles: 7,
+      activeVehicles: 0,
+      inactiveVehicles: 7,
+    });
+  });
+
+  it("grupların dönüş sırasından bağımsız olarak doğru sonuç üretir", async () => {
+    groupBy.mockResolvedValue([
+      {
+        fleetStatus: "INACTIVE",
+        _count: { _all: 4 },
+      },
+      {
+        fleetStatus: "ACTIVE",
+        _count: { _all: 6 },
+      },
+    ]);
+
+    const result = await service.getSummaryForTenant("tenant_a");
+
+    expect(result).toEqual({
+      totalVehicles: 10,
+      activeVehicles: 6,
+      inactiveVehicles: 4,
+    });
+  });
+
+  it("gereksiz araç listeleme veya ek sayım sorgusu çalıştırmaz", async () => {
+    await service.getSummaryForTenant("tenant_a");
+
+    expect(groupBy).toHaveBeenCalledTimes(1);
+    expect(findMany).not.toHaveBeenCalled();
+    expect(count).not.toHaveBeenCalled();
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it("veritabanı hatasında yanıltıcı sıfır değerleri döndürmez", async () => {
+    const error = new Error("Database unavailable");
+
+    groupBy.mockRejectedValue(error);
+
+    await expect(
+      service.getSummaryForTenant("tenant_a"),
+    ).rejects.toBe(error);
+  });
+});
 
   describe("findOneForTenant", () => {
     it("araç detayını tenantId ve araç ID ile sorgular", async () => {

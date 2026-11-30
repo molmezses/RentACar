@@ -13,6 +13,7 @@ import { toTenantVehicleResponse } from "./vehicle-response.mapper.js";
 import { CreateVehicleDto } from "./dto/create-vehicle.dto.js";
 import { UpdateVehicleDto } from "./dto/update-vehicle.dto.js";
 import { assertNonEmptyVehicleUpdate } from "./dto/update-vehicle.dto.js";
+import type { VehicleSummaryResponseDto } from "./dto/vehicle-summary-response.dto.js";
 
 function normalizeNullableText(
   value: string | null | undefined,
@@ -26,7 +27,7 @@ function normalizeNullableText(
 
 @Injectable()
 export class VehiclesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async findAllForTenant(tenantId: string, query: ListVehiclesQueryDto) {
     const {
@@ -53,27 +54,27 @@ export class VehiclesService {
       ...(fuelType ? { fuelType } : {}),
       ...(normalizedSearch
         ? {
-            OR: [
-              {
-                plate: {
-                  contains: normalizedSearch,
-                  mode: "insensitive",
-                },
+          OR: [
+            {
+              plate: {
+                contains: normalizedSearch,
+                mode: "insensitive",
               },
-              {
-                make: {
-                  contains: normalizedSearch,
-                  mode: "insensitive",
-                },
+            },
+            {
+              make: {
+                contains: normalizedSearch,
+                mode: "insensitive",
               },
-              {
-                model: {
-                  contains: normalizedSearch,
-                  mode: "insensitive",
-                },
+            },
+            {
+              model: {
+                contains: normalizedSearch,
+                mode: "insensitive",
               },
-            ],
-          }
+            },
+          ],
+        }
         : {}),
     };
 
@@ -105,6 +106,37 @@ export class VehiclesService {
         total,
         totalPages: Math.ceil(total / limit),
       },
+    };
+  }
+
+  //Doğrulanmış şirketin idsini parametre olarak alır ve daha önce tanmımladığımız dtoya uygun bir sonuç döndürür
+  async getSummaryForTenant(
+    tenantId: string,
+  ): Promise<VehicleSummaryResponseDto> {
+    // Yalnızca ilgili Tenant'a ait araçları durumlarına göre grupla.
+    const groups = await this.prisma.vehicle.groupBy({
+      by: ["fleetStatus"],
+      where: {
+        tenantId,
+      },
+      _count: {
+        _all: true,
+      },
+    });
+
+    // İlgili durum grubu bulunmazsa araç sayısını sıfır kabul et.
+    const activeVehicles =
+      groups.find((group) => group.fleetStatus === FleetStatus.ACTIVE)
+        ?._count._all ?? 0;
+
+    const inactiveVehicles =
+      groups.find((group) => group.fleetStatus === FleetStatus.INACTIVE)
+        ?._count._all ?? 0;
+
+    return {
+      totalVehicles: activeVehicles + inactiveVehicles,
+      activeVehicles,
+      inactiveVehicles,
     };
   }
 
@@ -313,10 +345,10 @@ export class VehiclesService {
 
       ...(dto.currentLocationLabel !== undefined
         ? {
-            currentLocationLabel: normalizeNullableText(
-              dto.currentLocationLabel,
-            ),
-          }
+          currentLocationLabel: normalizeNullableText(
+            dto.currentLocationLabel,
+          ),
+        }
         : {}),
 
       // Opsiyonel sayısal bilgiler
@@ -334,21 +366,21 @@ export class VehiclesService {
       // Depozito tutarı
       ...(dto.depositAmount !== undefined
         ? {
-            depositAmount:
-              dto.depositAmount === null
-                ? null
-                : new Prisma.Decimal(dto.depositAmount),
-          }
+          depositAmount:
+            dto.depositAmount === null
+              ? null
+              : new Prisma.Decimal(dto.depositAmount),
+        }
         : {}),
 
       // Ek kilometre ücreti
       ...(dto.extraKmPrice !== undefined
         ? {
-            extraKmPrice:
-              dto.extraKmPrice === null
-                ? null
-                : new Prisma.Decimal(dto.extraKmPrice),
-          }
+          extraKmPrice:
+            dto.extraKmPrice === null
+              ? null
+              : new Prisma.Decimal(dto.extraKmPrice),
+        }
         : {}),
     };
 

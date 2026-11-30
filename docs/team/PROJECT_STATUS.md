@@ -72,8 +72,8 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#65](https://github.com/molmezses/RentACar/issues/65) | G3   | Gerçek listeleme API entegrasyonu                                      | Done         |
 | [#66](https://github.com/molmezses/RentACar/issues/66) | G4   | Aktif/pasif API                                                        | Done         |
 | [#67](https://github.com/molmezses/RentACar/issues/67) | G5   | Gerçek create/edit entegrasyonu                                        | Done |
-| [#68](https://github.com/molmezses/RentACar/issues/68) | G6   | Aktif/pasif UI                                                         | In Review    |
-| [#69](https://github.com/molmezses/RentACar/issues/69) | G7   | Filo özeti API                                                         | Backlog      |
+| [#68](https://github.com/molmezses/RentACar/issues/68) | G6   | Aktif/pasif UI                                                         | Done         |
+| [#69](https://github.com/molmezses/RentACar/issues/69) | G7   | Filo özeti API                                                         | In Review    |
 | [#70](https://github.com/molmezses/RentACar/issues/70) | G8   | Dashboard filo özeti                                                   | Backlog      |
 | [#71](https://github.com/molmezses/RentACar/issues/71) | G9   | UI ve entegrasyon regresyon testleri                                   | Backlog      |
 
@@ -103,4 +103,4 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | Geliştirici | Aktif issue                                     | Durum       |
 | ----------- | ----------------------------------------------- | ----------- |
 | Mustafa | — | F serisi Done |
-| Eda | G6 — #68 — Vehicle aktif/pasif UI | In Review |
+| Eda | G7 — #69 — Tenant filo özeti API | In Review |

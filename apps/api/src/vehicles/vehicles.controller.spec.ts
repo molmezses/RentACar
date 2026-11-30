@@ -24,6 +24,7 @@ describe("VehiclesController", () => {
   const createForTenant = vi.fn();
   const updateStatusForTenant = vi.fn();
   const updateForTenant = vi.fn();
+  const getSummaryForTenant = vi.fn();
 
   const service = {
     findAllForTenant,
@@ -31,6 +32,7 @@ describe("VehiclesController", () => {
     createForTenant,
     updateStatusForTenant,
     updateForTenant, // F5
+    getSummaryForTenant,
   } as unknown as VehiclesService;
 
   const controller = new VehiclesController(service);
@@ -75,6 +77,13 @@ describe("VehiclesController", () => {
       id: "vehicle_1",
       fleetStatus: "INACTIVE",
       deactivatedAt: "2026-11-25T17:00:00.000Z",
+    });
+
+    // G7 - Toplam Filo,Aktif ve Pasif araç sayısı
+    getSummaryForTenant.mockResolvedValue({
+      totalVehicles: 0,
+      activeVehicles: 0,
+      inactiveVehicles: 0,
     });
   });
 
@@ -302,4 +311,62 @@ describe("VehiclesController", () => {
       expect(updateForTenant).not.toHaveBeenCalled();
     });
   });
+
+  describe("GET /tenant/vehicles/summary", () => {
+  it("doğrulanmış oturumdaki Tenant kimliğini Service'e aktarır", async () => {
+    const request = createRequest("tenant_a");
+
+    await controller.getSummary(request);
+
+    expect(getSummaryForTenant).toHaveBeenCalledExactlyOnceWith(
+      "tenant_a",
+    );
+  });
+
+  it("farklı Tenant oturumunun kimliğini doğru şekilde aktarır", async () => {
+    const request = createRequest("tenant_b");
+
+    await controller.getSummary(request);
+
+    expect(getSummaryForTenant).toHaveBeenCalledExactlyOnceWith(
+      "tenant_b",
+    );
+  });
+
+  it("Service tarafından hesaplanan filo özetini değiştirmeden döndürür", async () => {
+    getSummaryForTenant.mockResolvedValue({
+      totalVehicles: 12,
+      activeVehicles: 9,
+      inactiveVehicles: 3,
+    });
+
+    const result = await controller.getSummary(createRequest());
+
+    expect(result).toEqual({
+      totalVehicles: 12,
+      activeVehicles: 9,
+      inactiveVehicles: 3,
+    });
+  });
+
+  it("boş filo sonucunu sıfır değerleriyle döndürür", async () => {
+    const result = await controller.getSummary(createRequest());
+
+    expect(result).toEqual({
+      totalVehicles: 0,
+      activeVehicles: 0,
+      inactiveVehicles: 0,
+    });
+  });
+
+  it("Tenant oturumu bulunmadığında isteği reddeder", async () => {
+    const request = {} as TenantAuthenticatedRequest;
+
+    await expect(
+      controller.getSummary(request),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(getSummaryForTenant).not.toHaveBeenCalled();
+  });
+});
 });

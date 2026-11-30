@@ -33,13 +33,14 @@ import { CreateVehicleDto } from "./dto/create-vehicle.dto.js";
 import { UpdateVehicleStatusDto } from "./dto/update-vehicle-status.dto.js";
 
 import { UpdateVehicleDto } from "./dto/update-vehicle.dto.js";
+import { VehicleSummaryResponseDto } from "./dto/vehicle-summary-response.dto.js";
 
 @ApiTags("Tenant Vehicles")
 @ApiBearerAuth()
 @UseGuards(TenantJwtAuthGuard)
 @Controller("tenant/vehicles")
 export class VehiclesController {
-  constructor(private readonly vehiclesService: VehiclesService) {}
+  constructor(private readonly vehiclesService: VehiclesService) { }
 
   @Get()
   @ApiOperation({
@@ -68,6 +69,31 @@ export class VehiclesController {
     const auth = getTenantAuthContext(request);
 
     return this.vehiclesService.findAllForTenant(auth.tenantId, query);
+  }
+
+  @Get("summary")
+  @ApiOperation({
+    summary: "Tenant filo özetini getir",
+    description:
+      "Giriş yapan Tenant Admin kullanıcısının şirketine ait toplam, " +
+      "aktif ve pasif araç sayılarını getirir. " +
+      "Filo durumu, aracın kiralamaya müsait olduğunu garanti etmez.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Filo özeti başarıyla getirildi.",
+    type: VehicleSummaryResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: "Geçersiz veya eksik Tenant Admin oturumu.",
+  })
+  async getSummary(
+    @Req() request: TenantAuthenticatedRequest,
+  ): Promise<VehicleSummaryResponseDto> {
+    const auth = getTenantAuthContext(request);
+
+    return this.vehiclesService.getSummaryForTenant(auth.tenantId);
   }
 
   @Get(":id")

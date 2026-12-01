@@ -108,7 +108,7 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#68](https://github.com/molmezses/RentACar/issues/68) | G6   | Aktif/pasif UI                                                         | Done         |
 | [#69](https://github.com/molmezses/RentACar/issues/69) | G7   | Filo özeti API                                                         | Done         |
 | [#70](https://github.com/molmezses/RentACar/issues/70) | G8 | Dashboard filo özeti | Done |
-| [#71](https://github.com/molmezses/RentACar/issues/71) | G9 | UI ve entegrasyon regresyon testleri | In Review |
+| [#71](https://github.com/molmezses/RentACar/issues/71) | G9 | UI ve entegrasyon regresyon testleri | Done |
 
 | [#89](https://github.com/molmezses/RentACar/issues/89) | H1 | Rezervasyon domain modelleri ve tenant bütünlüğü | Backlog |
 | [#90](https://github.com/molmezses/RentACar/issues/90) | I1 | Tenant Location CRUD ve güvenli silme | Backlog |
@@ -136,4 +136,4 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | Geliştirici | Aktif issue                                     | Durum       |
 | ----------- | ----------------------------------------------- | ----------- |
 | Mustafa | — | F serisi Done |
-| Eda | G9 — #71 — Tenant Vehicle UI regresyon testleri | In Review |
+| Eda | — | G serisi Done |

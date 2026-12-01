@@ -65,18 +65,20 @@ export default function VehicleList({
     () => serverMode
       ? vehicles
       : filterAndSortVehicles(vehicles, options),
-  [vehicles, options, serverMode],
+    [vehicles, options, serverMode],
   );
 
   const hasFilters = Boolean(
     options.search.trim() ||
-      options.fleetStatus ||
-      options.transmission ||
-      options.fuelType,
+    options.category ||
+    options.fleetStatus ||
+    options.transmission ||
+    options.fuelType,
   );
 
   const activeFilterCount = [
     options.search.trim(),
+    options.category,
     options.fleetStatus,
     options.transmission,
     options.fuelType,
@@ -91,31 +93,31 @@ export default function VehicleList({
 
   // Filtre değerini güncelle
   function updateOption<K extends keyof VehicleListOptions>(
-  key: K,
-  value: VehicleListOptions[K],
-) {
-  const nextOptions = {
-    ...options,
-    [key]: value,
-  };
+    key: K,
+    value: VehicleListOptions[K],
+  ) {
+    const nextOptions = {
+      ...options,
+      [key]: value,
+    };
 
-  if (serverMode) {
-    onOptionsChange?.(nextOptions);
-  } else {
-    setLocalOptions(nextOptions);
+    if (serverMode) {
+      onOptionsChange?.(nextOptions);
+    } else {
+      setLocalOptions(nextOptions);
+    }
   }
-}
 
   // Sıralamayı koruyarak filtreleri temizle
   function resetFilters() {
-  const nextOptions = { ...defaultVehicleListOptions };
+    const nextOptions = { ...defaultVehicleListOptions };
 
-  if (serverMode) {
-    onOptionsChange?.(nextOptions);
-  } else {
-    setLocalOptions(nextOptions);
+    if (serverMode) {
+      onOptionsChange?.(nextOptions);
+    } else {
+      setLocalOptions(nextOptions);
+    }
   }
-}
 
   // Sol filtre paneli
   const filterControls = (
@@ -187,7 +189,12 @@ export default function VehicleList({
           )
         }
         options={[
-          { value: "newest", label: "Model yılı (Yeni → Eski)" },
+          {
+            value: "newest",
+            label: serverMode
+              ? "Eklenme tarihi (Yeni → Eski)"
+              : "Model yılı (Yeni → Eski)",
+          },
           { value: "make", label: "Marka (A → Z)" },
           { value: "priceAsc", label: "Fiyat (Artan)" },
           { value: "priceDesc", label: "Fiyat (Azalan)" },
@@ -222,7 +229,7 @@ export default function VehicleList({
           )}
         </div>
       </header>
-            
+
       {/* Filo durumu sekmeleri */}
       <div
         className="flex flex-wrap gap-2"
@@ -247,11 +254,10 @@ export default function VehicleList({
                   tab.value as VehicleListOptions["fleetStatus"],
                 )
               }
-              className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
-                isActive
-                  ? "border-emerald-200 bg-emerald-50 text-[#17674c]"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
+              className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${isActive
+                ? "border-emerald-200 bg-emerald-50 text-[#17674c]"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
             >
               {tab.label}
               {!serverMode && ` · ${tab.count}`}
@@ -335,12 +341,11 @@ export default function VehicleList({
 
       {/* Sol sidebar + sağ araç listesi */}
       {/* Filtre paneli */}
-        <div className="space-y-5">        
+      <div className="space-y-5">
         <aside
           id="vehicle-filter-panel"
-          className={`rounded-lg border border-slate-200 bg-white p-5 ${
-          mobileFiltersOpen ? "block" : "hidden"
-          }`}
+          className={`rounded-lg border border-slate-200 bg-white p-5 ${mobileFiltersOpen ? "block" : "hidden"
+            }`}
           aria-label="Araç filtreleri"
         >
           <div className="mb-6 flex items-center justify-between">
@@ -382,57 +387,56 @@ export default function VehicleList({
           )}
         </div>
       </div>
-{/*İlk sayfadaysak Önceki pasif olur. Son sayfadaysak Sonraki pasif olur. Veri yüklenirken butonlar pasif olur. Demo ekranlarında pagination görünmez */}
-{serverMode && pagination && pagination.totalPages > 1 && (
-  <nav
-    aria-label="Araç listesi sayfalama"
-    className="flex flex-wrap items-center justify-center gap-2 py-6"
-  >
-    <button
-      type="button"
-      disabled={isLoading || pagination.page <= 1}
-      onClick={() => onPageChange?.(pagination.page - 1)}
-      className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      Önceki
-    </button>
+      {/*İlk sayfadaysak Önceki pasif olur. Son sayfadaysak Sonraki pasif olur. Veri yüklenirken butonlar pasif olur. Demo ekranlarında pagination görünmez */}
+      {serverMode && pagination && pagination.totalPages > 1 && (
+        <nav
+          aria-label="Araç listesi sayfalama"
+          className="flex flex-wrap items-center justify-center gap-2 py-6"
+        >
+          <button
+            type="button"
+            disabled={isLoading || pagination.page <= 1}
+            onClick={() => onPageChange?.(pagination.page - 1)}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Önceki
+          </button>
 
-    {Array.from(
-      { length: pagination.totalPages },
-      (_, index) => index + 1,
-    ).map((pageNumber) => (
-      <button
-        key={pageNumber}
-        type="button"
-        aria-label={`Sayfa ${pageNumber}`}
-        aria-current={
-          pagination.page === pageNumber ? "page" : undefined
-        }
-        disabled={isLoading}
-        onClick={() => onPageChange?.(pageNumber)}
-        className={`min-w-10 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed ${
-          pagination.page === pageNumber
-            ? "bg-[#285344] text-white"
-            : "text-slate-600 hover:bg-slate-100"
-        }`}
-      >
-        {pageNumber}
-      </button>
-    ))}
+          {Array.from(
+            { length: pagination.totalPages },
+            (_, index) => index + 1,
+          ).map((pageNumber) => (
+            <button
+              key={pageNumber}
+              type="button"
+              aria-label={`Sayfa ${pageNumber}`}
+              aria-current={
+                pagination.page === pageNumber ? "page" : undefined
+              }
+              disabled={isLoading}
+              onClick={() => onPageChange?.(pageNumber)}
+              className={`min-w-10 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed ${pagination.page === pageNumber
+                ? "bg-[#285344] text-white"
+                : "text-slate-600 hover:bg-slate-100"
+                }`}
+            >
+              {pageNumber}
+            </button>
+          ))}
 
-    <button
-      type="button"
-      disabled={
-        isLoading ||
-        pagination.page >= pagination.totalPages
-      }
-      onClick={() => onPageChange?.(pagination.page + 1)}
-      className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      Sonraki
-    </button>
-  </nav>
-)}
+          <button
+            type="button"
+            disabled={
+              isLoading ||
+              pagination.page >= pagination.totalPages
+            }
+            onClick={() => onPageChange?.(pagination.page + 1)}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Sonraki
+          </button>
+        </nav>
+      )}
 
     </section>
   );

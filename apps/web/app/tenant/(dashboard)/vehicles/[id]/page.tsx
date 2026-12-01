@@ -478,6 +478,11 @@ export default function TenantVehicleDetailPage() {
         if (controller.signal.aborted) return;
 
         if (err instanceof VehicleApiError) {
+          if (err.status === 401) {
+            router.replace("/tenant/session");
+            return;
+          }
+
           setError(err.message);
           setErrorStatus(err.status);
         } else {
@@ -499,7 +504,7 @@ export default function TenantVehicleDetailPage() {
       controller.abort();
       statusRequestVersionRef.current += 1;
     };
-  }, [id, retryCount]);
+  }, [id, retryCount, router]);
 
   function handleStatusChangeRequest() {
     //Araç bilgileri henüz yüklenmemişse.Durum değiştirme işlemi devam ediyorsa.Eş zamanlı başka bir durum değiştirme isteği başlatılmışsa fonksiyon durdurulur
@@ -742,24 +747,15 @@ export default function TenantVehicleDetailPage() {
           <h1 className="text-xl font-bold text-[#13241f]">
             {errorStatus === 404
               ? "Araç bulunamadı"
-              : errorStatus === 401
-                ? "Oturum gerekli"
-                : errorStatus === 403
-                  ? "Erişim izni yok"
-                  : "Araç detayları yüklenemedi"}
+              : errorStatus === 403
+                ? "Erişim izni yok"
+                : "Araç detayları yüklenemedi"}
           </h1>
 
           <p className="mt-2 text-sm text-slate-600">{error}</p>
 
           <div className="mt-6 flex flex-wrap gap-3">
-            {errorStatus === 401 ? (
-              <Link
-                href="/tenant/login"
-                className="rounded-lg bg-[#13241f] px-4 py-2 text-sm font-semibold text-white"
-              >
-                Giriş yap
-              </Link>
-            ) : errorStatus !== 403 && errorStatus !== 404 ? (
+            {errorStatus !== 403 && errorStatus !== 404 && (
               <button
                 type="button"
                 onClick={() => setRetryCount((count) => count + 1)}
@@ -767,7 +763,7 @@ export default function TenantVehicleDetailPage() {
               >
                 Tekrar dene
               </button>
-            ) : null}
+            )}
 
             <Link
               href="/tenant/vehicles"

@@ -24,6 +24,7 @@ import "@testing-library/jest-dom/vitest";
 
 import TenantVehicleDetailPage from "./page";
 import type { Vehicle } from "@/types/vehicle";
+import userEvent from "@testing-library/user-event";
 
 import {
   fetchVehicleById,
@@ -31,16 +32,22 @@ import {
   VehicleApiError,
 } from "@/lib/vehicles/api";
 
-const replaceMock = vi.fn();
-
-vi.mock("next/navigation", () => ({
-  useParams: () => ({
-    id: "vehicle-123",
-  }),
-  useRouter: () => ({
-    replace: replaceMock,
-  }),
+const { replaceMock } = vi.hoisted(() => ({
+    replaceMock: vi.fn(),
 }));
+
+vi.mock("next/navigation", () => {
+    const router = {
+        replace: replaceMock,
+    };
+
+    return {
+        useParams: () => ({
+            id: "vehicle-123",
+        }),
+        useRouter: () => router,
+    };
+});
 
 vi.mock("@/lib/vehicles/api", async (importOriginal) => {
   const actual =
@@ -788,4 +795,628 @@ describe("Vehicle fleet status management", () => {
       ),
     ).not.toBeInTheDocument();
   });
+});
+
+
+describe("TenantVehicleDetailPage regression", () => {
+    it("araç bilgileri yüklenirken loading durumunu gösterir", async () => {
+        const deferred =
+            createDeferred<Omit<Vehicle, "tenantId">>();
+
+        vi.mocked(fetchVehicleById).mockReturnValue(
+            deferred.promise,
+        );
+
+        render(<TenantVehicleDetailPage />);
+
+        expect(
+            screen.getByRole("status"),
+        ).toHaveTextContent(
+            "Araç detayları yükleniyor...",
+        );
+
+        expect(
+            screen.queryByRole("link", {
+                name: "Düzenle",
+            }),
+        ).not.toBeInTheDocument();
+
+        expect(
+            screen.queryByRole("button", {
+                name: "Pasife Al",
+            }),
+        ).not.toBeInTheDocument();
+
+        await act(async () => {
+            deferred.resolve(vehicle);
+        });
+
+        expect(
+            screen.getByRole("heading", {
+                name: "Toyota Corolla",
+            }),
+        ).toBeInTheDocument();
+
+        expect(
+            screen.queryByText(
+                "Araç detayları yükleniyor...",
+            ),
+        ).not.toBeInTheDocument();
+    });
+
+    it("araç detaylarını doğru kimlik ve AbortSignal ile getirir", async () => {
+        vi.mocked(fetchVehicleById).mockResolvedValue(
+            vehicle,
+        );
+
+        render(<TenantVehicleDetailPage />);
+
+        await screen.findByRole("heading", {
+            name: "Toyota Corolla",
+        });
+
+        expect(fetchVehicleById).toHaveBeenCalledTimes(1);
+
+        expect(fetchVehicleById).toHaveBeenCalledWith(
+            "vehicle-123",
+            expect.any(AbortSignal),
+        );
+    });
+
+    it("araç listesine dönüş bağlantısı gerçek Tenant rotasını kullanır", async () => {
+        vi.mocked(fetchVehicleById).mockResolvedValue(
+            vehicle,
+        );
+
+        render(<TenantVehicleDetailPage />);
+
+        await screen.findByRole("heading", {
+            name: "Toyota Corolla",
+        });
+
+        expect(
+            screen.getByRole("link", {
+                name: "Araç Listesine Dön",
+            }),
+        ).toHaveAttribute(
+            "href",
+            "/tenant/vehicles",
+        );
+    });
+
+    it("araç bilgilerini ve teknik özelliklerini gösterir", async () => {
+        vi.mocked(fetchVehicleById).mockResolvedValue(
+            vehicle,
+        );
+
+        render(<TenantVehicleDetailPage />);
+
+        await screen.findByRole("heading", {
+            name: "Toyota Corolla",
+        });
+
+        expect(
+            screen.getByRole("heading", {
+                name: "Araç Bilgileri",
+            }),
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByRole("heading", {
+                name: "Teknik Özellikler",
+            }),
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByText("Otomatik"),
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByText("Benzin"),
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByText("Beyaz"),
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByText("25.000 km"),
+        ).toBeInTheDocument();
+    });
+
+    it("opsiyonel null alanları belirtilmemiş olarak gösterir", async () => {
+        vi.mocked(fetchVehicleById).mockResolvedValue({
+            ...vehicle,
+            color: null,
+            notes: null,
+            hasAirConditioning: null,
+        });
+
+        render(<TenantVehicleDetailPage />);
+
+        await screen.findByRole("heading", {
+            name: "Toyota Corolla",
+        });
+
+        const colorRow =
+            screen.getByText("Renk").parentElement!;
+
+        const airConditioningRow =
+            screen.getByText("Klima").parentElement!;
+
+        expect(
+            within(colorRow).getByText("Belirtilmemiş"),
+        ).toBeInTheDocument();
+
+        expect(
+            within(airConditioningRow).getByText(
+                "Belirtilmemiş",
+            ),
+        ).toBeInTheDocument();
+    });
+
+    it("klima false olduğunda Yok değerini gösterir", async () => {
+        vi.mocked(fetchVehicleById).mockResolvedValue({
+            ...vehicle,
+            hasAirConditioning: false,
+        });
+
+        render(<TenantVehicleDetailPage />);
+
+        await screen.findByRole("heading", {
+            name: "Toyota Corolla",
+        });
+
+        const row =
+            screen.getByText("Klima").parentElement!;
+
+        expect(
+            within(row).getByText("Yok"),
+        ).toBeInTheDocument();
+    });
+
+    it("ilk yüklemede 401 hatasında session sayfasına yönlendirir", async () => {
+        vi.mocked(fetchVehicleById).mockRejectedValue(
+            new VehicleApiError(
+                "Oturum süresi dolmuş.",
+                401,
+            ),
+        );
+
+        render(<TenantVehicleDetailPage />);
+
+        await waitFor(() => {
+            expect(replaceMock).toHaveBeenCalledWith(
+                "/tenant/session",
+            );
+        });
+
+        expect(
+            screen.queryByRole("link", {
+                name: "Düzenle",
+            }),
+        ).not.toBeInTheDocument();
+
+        expect(
+            updateVehicleStatus,
+        ).not.toHaveBeenCalled();
+    });
+
+    it("ilk yüklemede 403 hatasında erişim izni mesajını gösterir", async () => {
+        vi.mocked(fetchVehicleById).mockRejectedValue(
+            new VehicleApiError(
+                "Bu aracı görüntüleme yetkiniz bulunmuyor.",
+                403,
+            ),
+        );
+
+        render(<TenantVehicleDetailPage />);
+
+        const alert = await screen.findByRole("alert");
+
+        expect(
+            within(alert).getByRole("heading", {
+                name: "Erişim izni yok",
+            }),
+        ).toBeInTheDocument();
+
+        expect(alert).toHaveTextContent(
+            "Bu aracı görüntüleme yetkiniz bulunmuyor.",
+        );
+
+        expect(
+            screen.queryByRole("button", {
+                name: "Tekrar dene",
+            }),
+        ).not.toBeInTheDocument();
+
+        expect(
+            screen.queryByRole("link", {
+                name: "Düzenle",
+            }),
+        ).not.toBeInTheDocument();
+
+        expect(
+            screen.queryByRole("button", {
+                name: "Pasife Al",
+            }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("404 hatasında düzenleme ve durum işlemlerini göstermez", async () => {
+        vi.mocked(fetchVehicleById).mockRejectedValue(
+            new VehicleApiError(
+                "Araç bulunamadı.",
+                404,
+            ),
+        );
+
+        render(<TenantVehicleDetailPage />);
+
+        const status = await screen.findByRole(
+            "heading",
+            { name: "Araç bulunamadı" },
+        );
+
+        expect(status).toBeInTheDocument();
+
+        expect(
+            screen.getByRole("link", {
+                name: "Araç listesi",
+            }),
+        ).toHaveAttribute(
+            "href",
+            "/tenant/vehicles",
+        );
+
+        expect(
+            screen.queryByRole("button", {
+                name: "Pasife Al",
+            }),
+        ).not.toBeInTheDocument();
+
+        expect(
+            screen.queryByRole("button", {
+                name: "Aktif Et",
+            }),
+        ).not.toBeInTheDocument();
+
+        expect(
+            screen.queryByRole("button", {
+                name: "Tekrar dene",
+            }),
+        ).not.toBeInTheDocument();
+    });
+
+    it.each([
+        {
+            status: 400,
+            message: "Geçersiz araç kimliği.",
+        },
+        {
+            status: 0,
+            message:
+                "Araç servisine bağlanılamadı. Lütfen tekrar deneyin.",
+        },
+        {
+            status: 502,
+            message:
+                "Araç servisine ulaşılamadı. Lütfen tekrar deneyin.",
+        },
+    ])(
+        "ilk yüklemede HTTP $status hatasında tekrar deneme sunar",
+        async ({ status, message }) => {
+            vi.mocked(fetchVehicleById).mockRejectedValue(
+                new VehicleApiError(message, status),
+            );
+
+            render(<TenantVehicleDetailPage />);
+
+            const alert =
+                await screen.findByRole("alert");
+
+            expect(
+                within(alert).getByRole("heading", {
+                    name: "Araç detayları yüklenemedi",
+                }),
+            ).toBeInTheDocument();
+
+            expect(alert).toHaveTextContent(message);
+
+            expect(
+                screen.getByRole("button", {
+                    name: "Tekrar dene",
+                }),
+            ).toBeEnabled();
+
+            expect(
+                screen.queryByRole("link", {
+                    name: "Düzenle",
+                }),
+            ).not.toBeInTheDocument();
+
+            expect(
+                updateVehicleStatus,
+            ).not.toHaveBeenCalled();
+        },
+    );
+
+    it("beklenmeyen yükleme hatasında güvenli mesaj gösterir", async () => {
+        vi.mocked(fetchVehicleById).mockRejectedValue(
+            new Error("Sensitive internal details"),
+        );
+
+        render(<TenantVehicleDetailPage />);
+
+        expect(
+            await screen.findByRole("alert"),
+        ).toHaveTextContent(
+            "Beklenmeyen bir hata oluştu.",
+        );
+
+        expect(
+            screen.queryByText(
+                "Sensitive internal details",
+            ),
+        ).not.toBeInTheDocument();
+    });
+
+    it("başarısız GET isteğinden sonra tekrar deneyerek araç bilgilerini yükler", async () => {
+        const user = userEvent.setup();
+
+        vi.mocked(fetchVehicleById)
+            .mockRejectedValueOnce(
+                new VehicleApiError(
+                    "Araç servisine bağlanılamadı.",
+                    0,
+                ),
+            )
+            .mockResolvedValueOnce(vehicle);
+
+        render(<TenantVehicleDetailPage />);
+
+        const retryButton =
+            await screen.findByRole("button", {
+                name: "Tekrar dene",
+            });
+
+        await user.click(retryButton);
+
+        expect(
+            await screen.findByRole("heading", {
+                name: "Toyota Corolla",
+            }),
+        ).toBeInTheDocument();
+
+        expect(fetchVehicleById).toHaveBeenCalledTimes(2);
+
+        expect(
+            screen.queryByRole("alert"),
+        ).not.toBeInTheDocument();
+
+        expect(
+            screen.queryByRole("button", {
+                name: "Tekrar dene",
+            }),
+        ).not.toBeInTheDocument();
+
+        expect(
+            screen.getByRole("link", {
+                name: "Düzenle",
+            }),
+        ).toBeInTheDocument();
+    });
+
+    it("sayfadan ayrılırken devam eden GET isteğini iptal eder", async () => {
+        const deferred =
+            createDeferred<Omit<Vehicle, "tenantId">>();
+
+        vi.mocked(fetchVehicleById).mockReturnValue(
+            deferred.promise,
+        );
+
+        const { unmount } = render(
+            <TenantVehicleDetailPage />,
+        );
+
+        expect(fetchVehicleById).toHaveBeenCalledTimes(1);
+
+        const signal =
+            vi.mocked(fetchVehicleById).mock.calls[0][1];
+
+        expect(signal?.aborted).toBe(false);
+
+        unmount();
+
+        expect(signal?.aborted).toBe(true);
+
+        await act(async () => {
+            deferred.resolve(vehicle);
+        });
+
+        expect(replaceMock).not.toHaveBeenCalled();
+    });
+
+    it("iptal edilen GET isteğinden gelen 401 yanıtıyla yönlendirme yapmaz", async () => {
+        const deferred =
+            createDeferred<Omit<Vehicle, "tenantId">>();
+
+        vi.mocked(fetchVehicleById).mockReturnValue(
+            deferred.promise,
+        );
+
+        const { unmount } = render(
+            <TenantVehicleDetailPage />,
+        );
+
+        unmount();
+
+        await act(async () => {
+            deferred.reject(
+                new VehicleApiError(
+                    "Unauthorized",
+                    401,
+                ),
+            );
+        });
+
+        expect(replaceMock).not.toHaveBeenCalled();
+    });
+
+    it("başarısız durum güncellemesinden sonra tekrar işlem yapabilir", async () => {
+        vi.mocked(fetchVehicleById).mockResolvedValue(
+            vehicle,
+        );
+
+        vi.mocked(updateVehicleStatus)
+            .mockRejectedValueOnce(
+                new VehicleApiError(
+                    "Araç durumu güncellenemedi.",
+                    409,
+                ),
+            )
+            .mockResolvedValueOnce(inactiveVehicle);
+
+        render(<TenantVehicleDetailPage />);
+
+        const firstDialog =
+            await openDeactivationDialog();
+
+        fireEvent.click(
+            within(firstDialog).getByRole("button", {
+                name: "Evet, Pasife Al",
+            }),
+        );
+
+        expect(
+            await screen.findByRole("alert"),
+        ).toHaveTextContent(
+            "Araç durumu güncellenemedi.",
+        );
+
+        await waitFor(() => {
+            expect(firstDialog).not.toHaveAttribute(
+                "open",
+            );
+        });
+
+        const secondDialog =
+            await openDeactivationDialog();
+
+        expect(
+            screen.queryByRole("alert"),
+        ).not.toBeInTheDocument();
+
+        fireEvent.click(
+            within(secondDialog).getByRole("button", {
+                name: "Evet, Pasife Al",
+            }),
+        );
+
+        expect(
+            await screen.findByText(
+                "Araç başarıyla pasife alındı.",
+            ),
+        ).toBeInTheDocument();
+
+        expect(
+            updateVehicleStatus,
+        ).toHaveBeenCalledTimes(2);
+
+        expect(
+            screen.getByRole("button", {
+                name: "Aktif Et",
+            }),
+        ).toBeEnabled();
+    });
+
+    it("galeri önizlemelerinde seçili görseli erişilebilir şekilde belirtir", async () => {
+        const user = userEvent.setup();
+
+        vi.mocked(fetchVehicleById).mockResolvedValue(
+            vehicle,
+        );
+
+        render(<TenantVehicleDetailPage />);
+
+        await screen.findByRole("heading", {
+            name: "Toyota Corolla",
+        });
+
+        const firstImage = screen.getByRole(
+            "button",
+            { name: "1. görseli göster" },
+        );
+
+        const secondImage = screen.getByRole(
+            "button",
+            { name: "2. görseli göster" },
+        );
+
+        expect(firstImage).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
+
+        expect(secondImage).toHaveAttribute(
+            "aria-pressed",
+            "false",
+        );
+
+        await user.click(secondImage);
+
+        expect(firstImage).toHaveAttribute(
+            "aria-pressed",
+            "false",
+        );
+
+        expect(secondImage).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
+    });
+
+    it("galeride önceki ve sonraki görseller arasında döngüsel geçiş yapar", async () => {
+        const user = userEvent.setup();
+
+        vi.mocked(fetchVehicleById).mockResolvedValue(
+            vehicle,
+        );
+
+        render(<TenantVehicleDetailPage />);
+
+        await screen.findByRole("heading", {
+            name: "Toyota Corolla",
+        });
+
+        await user.click(
+            screen.getByRole("button", {
+                name: "Önceki görsel",
+            }),
+        );
+
+        expect(
+            screen.getByRole("button", {
+                name: "3. görseli göster",
+            }),
+        ).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
+
+        await user.click(
+            screen.getByRole("button", {
+                name: "Sonraki görsel",
+            }),
+        );
+
+        expect(
+            screen.getByRole("button", {
+                name: "1. görseli göster",
+            }),
+        ).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
+    });
 });

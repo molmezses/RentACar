@@ -1,11 +1,9 @@
 
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function TenantLogoutButton() {
-  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -39,8 +37,7 @@ async function handleLogout() {
       return;
     }
 
-    router.replace("/tenant/login");
-    router.refresh();
+    window.location.replace("/tenant/login");
   } catch {
     setError("Sunucuya bağlanılamadı.");
   } finally {

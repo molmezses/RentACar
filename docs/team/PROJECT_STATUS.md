@@ -1,6 +1,6 @@
 # RentACar — Project Status
 
-**Durum tarihi:** 30 Kasım 2026 · **Aktif seriler:** G · **Planlanan seriler:** H / I
+**Durum tarihi:** 1 Aralık 2026 · **Aktif seriler:** G · **Planlanan seriler:** H / I
 Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](../../README.md), ayrıntılı görevler [ISSUE_HISTORY](ISSUE_HISTORY.md) dosyasındadır. Güncel `main`, GitHub Projects ve PR kayıtları doğrulama kaynağıdır.
 
 ## 1. Zorunlu ekip kuralları
@@ -25,6 +25,39 @@ Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](.
 | Hesapsız rezervasyon | Customer hesap değildir; her rezervasyonda bağımsız kayıt, e-posta ve doğum tarihi zorunlu, takip kodu ile sınırlı erişim; F8/F9 nihai mimari esas. | Kararlaştırıldı |
 | H/I başlangıç | G6–G9 tamamlanıp main'e merge ve regresyon doğrulanmadan yeni görev uygulamasına başlanmaz. | Bekliyor |
 | Müşteri/araç veri yaşam döngüsü | Ayrı Customer yönetimi ve Vehicle fiziksel silme/kişisel veri anonimleştirme sonraki seriye; canlı satış öncesi saklama, mevzuat ve güvenlik kapıları değerlendirilecek. | Açık |
+| Tenant oturum senkronizasyonu | G9 (#71) manuel QA sırasında aynı tarayıcının farklı sekmelerinde hesap değiştirildiğinde önceki şirkete ait UI bilgilerinin ekranda kaldığı gözlemlendi. Cookie paylaşımı beklenen davranıştır ancak eski UI state'i temizlenmeli ve sekmeler arasında oturum değişiklikleri senkronize edilmelidir. BroadcastChannel ve alternatif yöntemler değerlendirilecek. Ayrı issue açılacak. | Açık |
+
+### G9 — Açık teknik bulgu: Tenant Cross-Tab Session Synchronization
+
+- Tespit tarihi: 2026-12-01
+- Kaynak: G9 (#71) manuel regresyon testleri.
+- Durum: Açık — ayrı issue oluşturulacak.
+
+**Mevcut davranış:**
+- Aynı tarayıcı profilindeki sekmeler oturum cookie'lerini paylaşır.
+- Farklı bir Tenant hesabına giriş yapıldığında diğer sekmelerde
+  eski şirkete ait UI bilgileri kalabilir.
+- Sayfa yenilendiğinde son giriş yapılan şirketin bilgileri yüklenir.
+- Ayrı tarayıcı ortamlarında hesaplar birbirine karışmamaktadır.
+- Tenant araç listeleme, detay ve düzenleme izolasyonu manuel
+  testlerde başarılıdır.
+
+**Beklenen davranış:**
+- Hesap değişikliği ve logout işlemleri diğer sekmelere bildirilmelidir.
+- Önceki oturuma ait UI state ve cache temizlenmelidir.
+- Eski oturuma ait ekranlardan yanlış şirket adına işlem yapılması
+  önlenmelidir.
+
+**Önerilen teknik değerlendirme:**
+- BroadcastChannel API
+- Cross-tab session invalidation
+- Router cache ve React state temizliği
+- Devam eden API isteklerinin iptal edilmesi
+- Login/logout ve hesap değişikliği regresyon testleri
+
+**Karar:**
+Bu bulgu G9 kapsamında kayıt altına alınmıştır.
+Çözüm ayrı bir issue kapsamında değerlendirilecektir.
 
 ## 3. Issue geçmişi
 
@@ -74,8 +107,8 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#67](https://github.com/molmezses/RentACar/issues/67) | G5   | Gerçek create/edit entegrasyonu                                        | Done |
 | [#68](https://github.com/molmezses/RentACar/issues/68) | G6   | Aktif/pasif UI                                                         | Done         |
 | [#69](https://github.com/molmezses/RentACar/issues/69) | G7   | Filo özeti API                                                         | Done         |
-| [#70](https://github.com/molmezses/RentACar/issues/70) | G8 | Dashboard filo özeti | In Review |
-| [#71](https://github.com/molmezses/RentACar/issues/71) | G9   | UI ve entegrasyon regresyon testleri                                   | Backlog      |
+| [#70](https://github.com/molmezses/RentACar/issues/70) | G8 | Dashboard filo özeti | Done |
+| [#71](https://github.com/molmezses/RentACar/issues/71) | G9 | UI ve entegrasyon regresyon testleri | In Review |
 
 | [#89](https://github.com/molmezses/RentACar/issues/89) | H1 | Rezervasyon domain modelleri ve tenant bütünlüğü | Backlog |
 | [#90](https://github.com/molmezses/RentACar/issues/90) | I1 | Tenant Location CRUD ve güvenli silme | Backlog |
@@ -103,4 +136,4 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | Geliştirici | Aktif issue                                     | Durum       |
 | ----------- | ----------------------------------------------- | ----------- |
 | Mustafa | — | F serisi Done |
-| Eda | G8 — #70 — Tenant Dashboard filo özeti | In Review |
+| Eda | G9 — #71 — Tenant Vehicle UI regresyon testleri | In Review |

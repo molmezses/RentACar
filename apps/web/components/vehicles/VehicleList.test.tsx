@@ -285,4 +285,42 @@ describe("VehicleList", () => {
 
     expect(onPageChange).toHaveBeenCalledWith(1);
   });
+
+  it("gerçek API modunda eklenme tarihi sıralamasını gösterir", () => {
+    render(
+        <VehicleList
+            vehicles={mockVehicles}
+            serverMode
+            options={{ ...defaultVehicleListOptions }}
+        />,
+    );
+
+    fireEvent.click(
+        screen.getByRole("button", { name: "Filtreler" }),
+    );
+
+    expect(
+        screen.getByRole("button", { name: "Sıralama" }),
+    ).toHaveTextContent("Eklenme tarihi (Yeni → Eski)");
+
+    expect(
+        screen.queryByText("Model yılı (Yeni → Eski)"),
+    ).not.toBeInTheDocument();
+});
+
+it("demo modunda model yılı sıralamasını korur", () => {
+    render(<VehicleList vehicles={mockVehicles} />);
+
+    fireEvent.click(
+        screen.getByRole("button", { name: "Filtreler" }),
+    );
+
+    expect(
+        screen.getByRole("button", { name: "Sıralama" }),
+    ).toHaveTextContent("Model yılı (Yeni → Eski)");
+
+    expect(
+        screen.queryByText("Eklenme tarihi (Yeni → Eski)"),
+    ).not.toBeInTheDocument();
+});
 });

@@ -59,13 +59,18 @@ export default function TenantVehicleEditPage() {
         useState<VehicleValidationErrors>({});
 
     const submittingRef = useRef(false);
+    const updateRequestVersionRef = useRef(0);
 
     useLayoutEffect(() => {
         return () => {
+            updateRequestVersionRef.current += 1;
+
             setPendingUpdate(null);
             setIsUpdateSuccessful(false);
+            setIsSubmitting(false);
+            submittingRef.current = false;
         };
-    }, []);
+    }, [id]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -169,16 +174,21 @@ export default function TenantVehicleEditPage() {
         setPendingUpdate(updateInput);
     }
     //Onaylanan değişiklikleri backend'e gönderir.
+
     async function handleConfirmUpdate() {
-        if (submittingRef.current ||
+        if (
+            submittingRef.current ||
             isUpdateSuccessful ||
             !pendingUpdate ||
             !vehicle ||
-            vehicle.id !== id) {
+            vehicle.id !== id
+        ) {
             return;
         }
 
         const updateInput = pendingUpdate;
+
+        const requestVersion = ++updateRequestVersionRef.current;
 
         submittingRef.current = true;
         setIsSubmitting(true);
@@ -186,8 +196,23 @@ export default function TenantVehicleEditPage() {
         try {
             await updateVehicle(id, updateInput);
 
+            // Eski isteklerin güncel sayfayı etkilemesini engelle.
+            if (
+                requestVersion !== updateRequestVersionRef.current
+            ) {
+                return;
+            }
+
             setIsUpdateSuccessful(true);
         } catch (error) {
+            // Sayfadan ayrıldıysak veya araç değiştiyse
+            // eski isteğin hata yanıtını işleme.
+            if (
+                requestVersion !== updateRequestVersionRef.current
+            ) {
+                return;
+            }
+
             if (error instanceof VehicleApiError) {
                 if (error.status === 401) {
                     router.replace("/tenant/session");
@@ -215,11 +240,16 @@ export default function TenantVehicleEditPage() {
                 );
             }
         } finally {
-            setPendingUpdate(null);
-            submittingRef.current = false;
-            setIsSubmitting(false);
+            if (
+                requestVersion === updateRequestVersionRef.current
+            ) {
+                setPendingUpdate(null);
+                submittingRef.current = false;
+                setIsSubmitting(false);
+            }
         }
     }
+
     //Onay bekleyen işlemi iptal eder.
     function handleCancelUpdate() {
         if (submittingRef.current) {

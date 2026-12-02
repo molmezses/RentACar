@@ -54,6 +54,25 @@ enum FleetStatus {
   INACTIVE
 }
 
+enum LocationType {
+  BRANCH
+  AIRPORT
+  HOTEL
+  OTHER
+}
+
+enum ExtraServicePricingType {
+  PER_DAY
+  FIXED
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+}
+
 model Tenant {
   id        String       @id @default(cuid())
   name      String
@@ -65,7 +84,14 @@ model Tenant {
   application TenantApplication?
   admin       TenantAdmin?
 
-  vehicles Vehicle[]
+  vehicles          Vehicle[]
+  customers         Customer[]
+  locations         Location[]
+  extraServices     ExtraService[]
+  reservationExtras ReservationExtra[]
+
+  reservations Reservation[]
+  timeZone     String        @default("Europe/Istanbul")
 }
 
 model Vehicle {
@@ -100,9 +126,12 @@ model Vehicle {
   notes                String?
   hasAirConditioning   Boolean?
 
+  reservations Reservation[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([id, tenantId])
   @@unique([tenantId, plate])
   @@index([tenantId, fleetStatus])
   @@index([tenantId, createdAt])
@@ -149,7 +178,11 @@ model TenantAdmin {
   activationTokens     TenantActivationToken[]
   invitationDeliveries InvitationDelivery[]
 
+  decidedReservations Reservation[] @relation("ReservationDecisionMaker")
+
   sessions TenantAdminSession[]
+
+  @@unique([id, tenantId])
 }
 
 model TenantAdminSession {
@@ -217,4 +250,176 @@ model InvitationDelivery {
   @@index([status, nextAttemptAt])
   @@index([status, lockedUntil])
   @@index([tenantAdminId])
+}
+
+model Customer {
+  id       String @id @default(cuid())
+  tenantId String
+
+  firstName   String
+  lastName    String
+  phone       String
+  email       String
+  dateOfBirth DateTime @db.Date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  reservations Reservation[]
+
+  @@unique([id, tenantId])
+  @@index([tenantId, createdAt])
+}
+
+model Location {
+  id       String @id @default(cuid())
+  tenantId String
+
+  name    String
+  type    LocationType
+  address String?
+
+  isActive     Boolean @default(true)
+  allowsPickup Boolean @default(true)
+  allowsReturn Boolean @default(true)
+
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  pickupReservations Reservation[] @relation("ReservationPickupLocation")
+  returnReservations Reservation[] @relation("ReservationReturnLocation")
+
+  timeZone String?
+
+  @@unique([id, tenantId])
+  @@index([tenantId, isActive])
+  @@index([tenantId, deletedAt])
+}
+
+model ExtraService {
+  id       String @id @default(cuid())
+  tenantId String
+
+  name        String
+  description String?
+
+  pricingType ExtraServicePricingType
+  price       Decimal                 @db.Decimal(12, 2)
+  currency    VehicleCurrency
+
+  maxQuantity Int @default(1)
+
+  isActive  Boolean   @default(true)
+  deletedAt DateTime?
+
+  reservationExtras ReservationExtra[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([id, tenantId])
+  @@index([tenantId, isActive])
+  @@index([tenantId, deletedAt])
+}
+
+model Reservation {
+  id         String @id @default(cuid())
+  tenantId   String
+  customerId String
+  vehicleId  String
+
+  pickupLocationId String
+  returnLocationId String
+
+  pickupAt DateTime @db.Timestamptz(3)
+  returnAt DateTime @db.Timestamptz(3)
+
+  status ReservationStatus @default(PENDING)
+
+  extras ReservationExtra[]
+
+  decidedByTenantAdminId String?
+  decidedByTenantAdmin   TenantAdmin? @relation("ReservationDecisionMaker", fields: [decidedByTenantAdminId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  trackingCodeHash   String  @unique
+  trackingKeyVersion Int
+  flightNumber       String?
+
+  customerFirstNameSnapshot String
+  customerLastNameSnapshot  String
+  customerPhoneSnapshot     String
+  customerEmailSnapshot     String
+
+  vehicleMakeSnapshot     String
+  vehicleModelSnapshot    String
+  vehiclePlateSnapshot    String
+  vehicleCategorySnapshot VehicleCategory
+
+  pickupLocationNameSnapshot    String
+  pickupLocationAddressSnapshot String?
+  returnLocationNameSnapshot    String
+  returnLocationAddressSnapshot String?
+
+  rentalDays            Int
+  dailyPriceSnapshot    Decimal         @db.Decimal(12, 2)
+  vehicleTotal          Decimal         @db.Decimal(12, 2)
+  extrasTotal           Decimal         @db.Decimal(12, 2)
+  rentalTotal           Decimal         @db.Decimal(12, 2)
+  depositAmountSnapshot Decimal?        @db.Decimal(12, 2)
+  currency              VehicleCurrency
+
+  confirmedAt DateTime? @db.Timestamptz(3)
+  rejectedAt  DateTime? @db.Timestamptz(3)
+  cancelledAt DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  customer Customer @relation(fields: [customerId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  vehicle  Vehicle  @relation(fields: [vehicleId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  pickupLocation Location @relation("ReservationPickupLocation", fields: [pickupLocationId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  returnLocation Location @relation("ReservationReturnLocation", fields: [returnLocationId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  @@unique([id, tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, pickupAt])
+  @@index([tenantId, customerId])
+  @@index([tenantId, vehicleId, pickupAt])
+}
+
+model ReservationExtra {
+  id             String  @id @default(cuid())
+  tenantId       String
+  reservationId  String
+  extraServiceId String?
+
+  nameSnapshot        String
+  pricingTypeSnapshot ExtraServicePricingType
+  unitPriceSnapshot   Decimal                 @db.Decimal(12, 2)
+  currencySnapshot    VehicleCurrency
+
+  quantity   Int
+  totalPrice Decimal @db.Decimal(12, 2)
+
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  reservation Reservation @relation(fields: [reservationId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  extraService ExtraService? @relation(fields: [extraServiceId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  @@unique([tenantId, reservationId, extraServiceId])
+  @@index([tenantId, reservationId])
+  @@index([tenantId, extraServiceId])
 }

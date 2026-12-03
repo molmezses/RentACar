@@ -10,6 +10,7 @@ import { TenantApplicationsModule } from './tenant-applications/tenant-applicati
 import { AuthModule } from './auth/auth.module.js';
 import { InvitationDeliveryModule } from './invitation-delivery/invitation-delivery.module.js';
 import { VehiclesModule } from './vehicles/vehicles.module.js';
+import { LocationsModule } from './locations/locations.module.js';
 
 @Module({
   imports: [
@@ -19,8 +20,9 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     AuthModule,
     InvitationDeliveryModule,
     VehiclesModule,
+    LocationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }

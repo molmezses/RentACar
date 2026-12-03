@@ -108,10 +108,10 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#68](https://github.com/molmezses/RentACar/issues/68) | G6   | Aktif/pasif UI                                                         | Done         |
 | [#69](https://github.com/molmezses/RentACar/issues/69) | G7   | Filo özeti API                                                         | Done         |
 | [#70](https://github.com/molmezses/RentACar/issues/70) | G8 | Dashboard filo özeti | Done |
-| [#71](https://github.com/molmezses/RentACar/issues/71) | G9 | UI ve entegrasyon regresyon testleri | In Review |
+| [#71](https://github.com/molmezses/RentACar/issues/71) | G9 | UI ve entegrasyon regresyon testleri | Done |
 
 | [#89](https://github.com/molmezses/RentACar/issues/89) | H1 | Rezervasyon domain modelleri ve tenant bütünlüğü | Done |
-| [#90](https://github.com/molmezses/RentACar/issues/90) | I1 | Tenant Location CRUD ve güvenli silme | Backlog |
+| [#90](https://github.com/molmezses/RentACar/issues/90) | I1 | Tenant Location CRUD ve güvenli silme | Done |
 | [#91](https://github.com/molmezses/RentACar/issues/91) | I2 | Tenant ExtraService CRUD ve güvenli katalog yaşam döngüsü | Backlog |
 | [#92](https://github.com/molmezses/RentACar/issues/92) | I3 | Public tenant context ve katalog sözleşmeleri | Backlog |
 | [#93](https://github.com/molmezses/RentACar/issues/93) | H2 | Availability ve PostgreSQL concurrency koruması | Backlog |
@@ -133,7 +133,7 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 
 ## 4. Güncel ekip durumu
 
-| Geliştirici | Aktif issue                                                 | Durum       |
-| ----------- | -----------------------------------------------------       | ----------- |
-| Mustafa     | H1 - #89 - Rezervasyon domain modelleri ve tenant bütünlüğü | Done        |
-| Eda         | G9 — #71 — Tenant Vehicle UI regresyon testleri | In Review |             |
+| Geliştirici | Aktif issue | Durum |
+| ----------- | ----------- | ----- |
+| Mustafa | H1 - #89 - Rezervasyon domain modelleri ve tenant bütünlüğü | Done |
+| Eda | I1 — #90 — Tenant Location CRUD ve güvenli silme | Done 

@@ -111,7 +111,7 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#71](https://github.com/molmezses/RentACar/issues/71) | G9 | UI ve entegrasyon regresyon testleri | Done |
 
 | [#89](https://github.com/molmezses/RentACar/issues/89) | H1 | Rezervasyon domain modelleri ve tenant bütünlüğü | Done |
-| [#90](https://github.com/molmezses/RentACar/issues/90) | I1 | Tenant Location CRUD ve güvenli silme | Backlog |
+| [#90](https://github.com/molmezses/RentACar/issues/90) | I1 | Tenant Location CRUD ve güvenli silme | Done |
 | [#91](https://github.com/molmezses/RentACar/issues/91) | I2 | Tenant ExtraService CRUD ve güvenli katalog yaşam döngüsü | Backlog |
 | [#92](https://github.com/molmezses/RentACar/issues/92) | I3 | Public tenant context ve katalog sözleşmeleri | Backlog |
 | [#93](https://github.com/molmezses/RentACar/issues/93) | H2 | Availability ve PostgreSQL concurrency koruması | Backlog |
@@ -136,4 +136,4 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | Geliştirici | Aktif issue | Durum |
 | ----------- | ----------- | ----- |
 | Mustafa | H1 - #89 - Rezervasyon domain modelleri ve tenant bütünlüğü | Done |
-| Eda | — | G serisi Done |
+| Eda | I1 — #90 — Tenant Location CRUD ve güvenli silme | Done 

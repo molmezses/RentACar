@@ -112,7 +112,7 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 
 | [#89](https://github.com/molmezses/RentACar/issues/89) | H1 | Rezervasyon domain modelleri ve tenant bütünlüğü | Done |
 | [#90](https://github.com/molmezses/RentACar/issues/90) | I1 | Tenant Location CRUD ve güvenli silme | Done |
-| [#91](https://github.com/molmezses/RentACar/issues/91) | I2 | Tenant ExtraService CRUD ve güvenli katalog yaşam döngüsü | Backlog |
+| [#91](https://github.com/molmezses/RentACar/issues/91) | I2 | Tenant ExtraService CRUD ve güvenli katalog yaşam döngüsü | Done |
 | [#92](https://github.com/molmezses/RentACar/issues/92) | I3 | Public tenant context ve katalog sözleşmeleri | Backlog |
 | [#93](https://github.com/molmezses/RentACar/issues/93) | H2 | Availability ve PostgreSQL concurrency koruması | Backlog |
 | [#94](https://github.com/molmezses/RentACar/issues/94) | H3 | Decimal fiyatlandırma ve public quote API | Backlog |

@@ -11,6 +11,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { InvitationDeliveryModule } from './invitation-delivery/invitation-delivery.module.js';
 import { VehiclesModule } from './vehicles/vehicles.module.js';
 import { LocationsModule } from './locations/locations.module.js';
+import { ExtraServicesModule } from './extra-services/extra-services.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { LocationsModule } from './locations/locations.module.js';
     InvitationDeliveryModule,
     VehiclesModule,
     LocationsModule,
+    ExtraServicesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

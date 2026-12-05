@@ -6,6 +6,15 @@ RentACar is a two-developer, learning-first SaaS project. Our primary goal is to
 
 These instructions apply across the repository. Also read any nested AGENTS.md for the relevant application; in particular, preserve and follow the Next.js-generated instructions in apps/web/AGENTS.md.
 
+## Mandatory product architecture: white-label tenancy
+
+- RentACar is a white-label SaaS for independent rental companies, not a marketplace where customers choose companies under a shared RentACar domain.
+- The production target is a separate company-owned or authorized custom domain for each public rental site, using shared Next.js, NestJS and PostgreSQL infrastructure with tenant-scoped data. Company branding is configurable in a later series.
+- Read [White-label tenancy](docs/architecture/white-label-tenancy.md) before public routing, booking, tracking, notifications, caching or deployment work. This decision applies to both developers and all development assistants.
+- Distinguish customer-visible URLs from internal API routes. I3 slug-based API routing and temporary development routes may be used without requiring the slug in production browser URLs. Do not hard-code shared-domain slug paths into domain logic, public links or frontend components.
+- Future verified domain-to-tenant resolution must feed the same public tenant contract. Do not trust arbitrary Host, forwarded headers, client tenant IDs or slugs as authorization. Preserve authenticated admin isolation.
+- Coordinate the I3 contract with H2/H3/H5/H6 and I6; H4/H10/I8/I9/I10 must preserve the same boundaries. Custom domain provisioning, DNS, HTTPS and branding are later work, required before commercial launch, not additions to the current I3 scope.
+
 ## Before starting any issue
 
 1. Read the full GitHub issue, its acceptance criteria, branch name and prerequisites.
@@ -57,4 +66,5 @@ Current source code and verified GitHub merge history establish implemented beha
 - [Vehicle API contract](docs/architecture/vehicle-api-contract.md)
 - [Customer and reservation domain (F8)](docs/architecture/customer-reservation-domain.md)
 - [Reservation lifecycle and API contracts (F9)](docs/architecture/reservation-lifecycle-and-api.md)
+- [White-label tenancy](docs/architecture/white-label-tenancy.md)
 - [Local setup](SETUP.md)

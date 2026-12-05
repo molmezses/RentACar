@@ -150,6 +150,18 @@ Backend:
 
 Mevcut projedeki tenant çözümleme ve route yapısı implementasyondan önce yeniden incelenmelidir.
 
+### 4.1. White-label ürün kararı ve I3 sınırı
+
+Nihai ürün bir pazaryeri değildir. Her kiralama şirketi kendi bağımsız domaininde müşterilerine hizmet verir; Next.js, NestJS ve PostgreSQL altyapısı ortaktır. Müşterinin tarayıcı adresinde ortak RentACar domaini veya tenant slug bulunması zorunlu değildir.
+
+I3 kapsamında açık slug tabanlı public API route'ları kullanılabilir. Örneğin `GET /public/:slug/locations` bir backend sözleşme önerisidir, nihai müşteri site adresi değildir. Bu bölümde ve dokümanın diğer bölümlerinde yer alan public endpoint örnekleri kavramsaldır; kesin route, hata ve context sözleşmesi I3 kapsamında H2/H3/H5/H6 ve I6 ile kararlaştırılıp belgelenir.
+
+Gelecekte doğrulanmış domain eşleştirmesi aynı public tenant resolver'a bağlanmalıdır. Domain veya slug tek başına kimlik doğrulama ya da yetkilendirme değildir. Public sorgular doğrulanmış tenant kapsamını ve kaynak uygunluğunu kullanmalı; admin sorguları mevcut doğrulanmış JWT/session bağlamına bağlı kalmalıdır. Host/forwarded header ve client tenantId değerleri körü körüne güvenilir kabul edilmez.
+
+I6, geçici geliştirme route'larını nihai domain yapısına sabitlememeli; H4/H10 ve I8–I10 güvenilir site bağlamı, link, cache ve state ayrımını korumalıdır. Custom domain sahipliği doğrulaması, DNS, HTTPS ve branding mevcut H/I serisine eklenmez; ticari yayından önce ayrı görevlerde tamamlanır.
+
+Ayrıntılı ürün kararı, güvenlik sınırları ve görev bazlı hatırlatmalar: [White-label tenancy](white-label-tenancy.md).
+
 ---
 
 ## 5. Public Rezervasyon Oluşturma Akışı

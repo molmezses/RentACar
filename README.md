@@ -8,6 +8,10 @@ A white-label platform under active development for independent car rental busin
 
 ## Product vision
 
+The intended commercial product provides each rental company with its own branded customer-facing website on an independent custom domain (for example, `firma-a.example` and `firma-b.example`). These sites share a Next.js frontend codebase, NestJS API and PostgreSQL infrastructure, with tenant-isolated business data. RentACar is not a customer-facing rental marketplace.
+
+Public API slugs and temporary development routes are internal routing contracts, not a requirement for production browser URLs. Verified custom domain mapping, DNS, HTTPS and branding remain planned, not implemented. See [white-label tenancy](docs/architecture/white-label-tenancy.md).
+
 RentACar is designed for three audiences:
 
 | Audience | Responsibilities |
@@ -167,6 +171,7 @@ Use the current Vitest configuration. Test results are recorded in pull requests
 | [Vehicle API contract](docs/architecture/vehicle-api-contract.md) | Vehicle request/response contracts |
 | [Customer and reservation domain (F8)](docs/architecture/customer-reservation-domain.md) | Accountless booking, entities, pricing and historical snapshots |
 | [Reservation lifecycle and API contracts (F9)](docs/architecture/reservation-lifecycle-and-api.md) | State transitions, tracking, availability and notifications |
+| [White-label tenancy](docs/architecture/white-label-tenancy.md) | Independent company domains, shared infrastructure and public tenant routing boundaries |
 | [Project status](docs/team/PROJECT_STATUS.md) | Active work and team coordination |
 | [Issue archive](docs/team/ISSUE_HISTORY.md) | Full historical issue descriptions |
 | [Engineering and AI collaboration guide](AGENTS.md) | Learning-first development and repository safety |
@@ -179,7 +184,7 @@ Some architecture documents contain historical proposals. Verify actual behavior
 
 1. Finish vehicle frontend integration, fleet summary and regression checks (G series).
 2. Implement the approved customer/reservation data model, location and extra service management, availability, pricing, notification outbox and secure accountless booking (H/I series).
-3. Expand customer data management, rental contracts, pickup/return operations, reporting and branding.
+3. Expand customer data management, rental contracts, pickup/return operations, reporting and branding; implement verified custom domain routing, DNS and HTTPS before commercial launch.
 4. Strengthen CI, deployment, operational monitoring, backup, security and personal-data lifecycle controls before production launch.
 
 ## Engineering collaboration

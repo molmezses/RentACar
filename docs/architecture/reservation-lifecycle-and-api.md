@@ -160,6 +160,8 @@ Gelecekte doğrulanmış domain eşleştirmesi aynı public tenant resolver'a ba
 
 I6, geçici geliştirme route'larını nihai domain yapısına sabitlememeli; H4/H10 ve I8–I10 güvenilir site bağlamı, link, cache ve state ayrımını korumalıdır. Custom domain sahipliği doğrulaması, DNS, HTTPS ve branding mevcut H/I serisine eklenmez; ticari yayından önce ayrı görevlerde tamamlanır.
 
+6–7 Aralık kararının açık sınırı: TenantDomain benzeri storage modeli ve migration mevcut H/I serisinde oluşturulmaz. Slug ile domain birbirinden bağımsızdır (ör. `kirsehirkirala.com` → `eda-elif-rent-a-car`). H2/H3/H5/H6, domain/slug ayrıntısına değil I3 tarafından doğrulanan ortak PublicTenantContext'e bağımlı olmalıdır. Domain modeli, doğrulama, ingress, DNS/TLS ve entegrasyon görevleri sonraki seri planlanırken ayrı issue'lara dönüştürülecektir. Bu planın ayrıntıları white-label dokümanının §6 bölümündedir.
+
 Ayrıntılı ürün kararı, güvenlik sınırları ve görev bazlı hatırlatmalar: [White-label tenancy](white-label-tenancy.md).
 
 ---

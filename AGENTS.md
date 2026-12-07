@@ -15,6 +15,13 @@ These instructions apply across the repository. Also read any nested AGENTS.md f
 - Future verified domain-to-tenant resolution must feed the same public tenant contract. Do not trust arbitrary Host, forwarded headers, client tenant IDs or slugs as authorization. Preserve authenticated admin isolation.
 - Coordinate the I3 contract with H2/H3/H5/H6 and I6; H4/H10/I8/I9/I10 must preserve the same boundaries. Custom domain provisioning, DNS, HTTPS and branding are later work, required before commercial launch, not additions to the current I3 scope.
 
+## Mandatory task-planning handoff
+
+- Before generating a new issue series, read current main's AGENTS.md, docs/team/PROJECT_STATUS.md (including open decisions), docs/architecture/white-label-tenancy.md (including the dated decision and future task checklist), F8/F9, README.md, relevant implementation/schema/migrations/tests, and live GitHub Issues/Projects/PRs. Read ISSUE_HISTORY.md for historical scope only; live issue descriptions supersede stale archived text. If an architecture PR is still open, inspect it and disclose that it is unmerged; do not assume its changes are in main.
+- Explicitly carry forward deferred work: verified TenantDomain-style mapping, domain ownership lifecycle, DNS/TLS, trusted ingress, resolver/BFF integration, branding and two-domain E2E/production gates. Domain and slug are independent. Do not add the domain model to I3/H/I or make it a dependency of H2–H7; schedule separate issues for the later series before commercial launch. Confirm scope, dependencies, owner/reviewer and acceptance tests with the team; distinguish proposals from implementation.
+- Read live #92–#98, #101 and #108 for the 6 December H/I cross-task security clarifications when planning public endpoints and integrations. Keep the I3 shared context/error/limit contract, F9 domain errors, H2/H5/H7 lock protocol and I9/I10 quote/idempotency recovery aligned.
+- Chat memory and uploaded copies are not durable planning authority. Surface open decisions and pending work in project documentation; only mark implementation complete after merge and actual verification.
+
 ## Before starting any issue
 
 1. Read the full GitHub issue, its acceptance criteria, branch name and prerequisites.

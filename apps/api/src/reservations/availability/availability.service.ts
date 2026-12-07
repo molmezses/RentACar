@@ -1,0 +1,217 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  FleetStatus,
+  ReservationStatus,
+} from '../../../generated/prisma/client.js';
+
+import { validateAvailabilityPagination } from './availability-pagination.js';
+
+import { parseReservationDateRange } from '../utils/parse-reservation-date-range.js';
+
+const MAX_AVAILABILITY_DURATION_DAYS = 90;
+
+@Injectable()
+export class AvailabilityService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private validateDateRange(pickupAt: Date, returnAt: Date): void {
+    if (
+      !(pickupAt instanceof Date) ||
+      !(returnAt instanceof Date) ||
+      !Number.isFinite(pickupAt.getTime()) ||
+      !Number.isFinite(returnAt.getTime()) ||
+      pickupAt >= returnAt
+    ) {
+      throw new BadRequestException('Invalid reservation date range');
+    }
+
+    const durationMs = returnAt.getTime() - pickupAt.getTime();
+
+    const maxDurationMs = MAX_AVAILABILITY_DURATION_DAYS * 24 * 60 * 60 * 1000;
+
+    if (durationMs > maxDurationMs) {
+      throw new BadRequestException(
+        'Reservation date range exceeds maximum duration',
+      );
+    }
+  }
+
+  async findAvailableVehicles(
+    tenantId: string,
+    pickupAt: Date,
+    returnAt: Date,
+    page = 1,
+    limit = 20,
+  ) {
+    this.validateDateRange(pickupAt, returnAt);
+
+    const pagination = validateAvailabilityPagination(page, limit);
+
+    const vehicles = await this.prisma.vehicle.findMany({
+      select: {
+        id: true,
+        make: true,
+        model: true,
+        modelYear: true,
+        category: true,
+        transmission: true,
+        fuelType: true,
+        seatCount: true,
+        hasAirConditioning: true,
+      },
+
+      where: {
+        tenantId,
+        fleetStatus: FleetStatus.ACTIVE,
+        reservations: {
+          none: {
+            status: ReservationStatus.CONFIRMED,
+            pickupAt: { lt: returnAt },
+            returnAt: { gt: pickupAt },
+          },
+        },
+      },
+      orderBy: {
+        id: 'asc',
+      },
+      skip: pagination.skip,
+      take: pagination.limit + 1,
+    });
+
+    const hasNextPage = vehicles.length > pagination.limit;
+
+    return {
+      items: vehicles.slice(0, pagination.limit),
+      pagination: {
+        page: pagination.page,
+        limit: pagination.limit,
+        hasNextPage,
+      },
+    };
+  }
+
+  async findValidPickupLocation(tenantId: string, locationId: string) {
+    return this.prisma.location.findFirst({
+      where: {
+        id: locationId,
+        tenantId,
+        isActive: true,
+        deletedAt: null,
+        allowsPickup: true,
+      },
+    });
+  }
+
+  async findValidReturnLocation(tenantId: string, locationId: string) {
+    return this.prisma.location.findFirst({
+      where: {
+        id: locationId,
+        tenantId,
+        isActive: true,
+        deletedAt: null,
+        allowsReturn: true,
+      },
+    });
+  }
+
+  async validateLocations(
+    tenantId: string,
+    pickupLocationId: string,
+    returnLocationId: string,
+  ) {
+    const [pickupLocation, returnLocation] = await Promise.all([
+      this.findValidPickupLocation(tenantId, pickupLocationId),
+      this.findValidReturnLocation(tenantId, returnLocationId),
+    ]);
+
+    if (!pickupLocation || !returnLocation) {
+      throw new BadRequestException('Invalid pickup or return location');
+    }
+
+    return {
+      pickupLocation,
+      returnLocation,
+    };
+  }
+
+  async findAvailableVehiclesForLocations(
+    tenantId: string,
+    pickupLocationId: string,
+    returnLocationId: string,
+    pickupAt: Date,
+    returnAt: Date,
+    page = 1,
+    limit = 20,
+  ) {
+    this.validateDateRange(pickupAt, returnAt);
+
+    validateAvailabilityPagination(page, limit);
+
+    await this.validateLocations(tenantId, pickupLocationId, returnLocationId);
+
+    return this.findAvailableVehicles(
+      tenantId,
+      pickupAt,
+      returnAt,
+      page,
+      limit,
+    );
+  }
+
+  async findAvailableVehiclesFromInputs(
+    tenantId: string,
+    pickupLocationId: string,
+    returnLocationId: string,
+    pickupAtInput: string,
+    returnAtInput: string,
+    tenantTimeZone: string,
+    page = 1,
+    limit = 20,
+  ) {
+    validateAvailabilityPagination(page, limit);
+
+    const { pickupLocation, returnLocation } = await this.validateLocations(
+      tenantId,
+      pickupLocationId,
+      returnLocationId,
+    );
+
+    const pickupTimeZone = pickupLocation.timeZone ?? tenantTimeZone;
+
+    const returnTimeZone = returnLocation.timeZone ?? tenantTimeZone;
+
+    let pickupAt: Date;
+    let returnAt: Date;
+
+    try {
+      const range = parseReservationDateRange(
+        pickupAtInput,
+        returnAtInput,
+        pickupTimeZone,
+        returnTimeZone,
+      );
+
+      pickupAt = range.pickupAt;
+      returnAt = range.returnAt;
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+
+      if (error instanceof Error) {
+        throw new BadRequestException(error.message);
+      }
+
+      throw error;
+    }
+
+    return this.findAvailableVehicles(
+      tenantId,
+      pickupAt,
+      returnAt,
+      page,
+      limit,
+    );
+  }
+}

@@ -1,19 +1,19 @@
-import { FleetStatus, Prisma } from "../../generated/prisma/client.js";
+import { FleetStatus, Prisma } from '../../generated/prisma/client.js';
 
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
-} from "@nestjs/common";
+} from '@nestjs/common';
 
-import { PrismaService } from "../prisma/prisma.service.js";
-import type { ListVehiclesQueryDto } from "./dto/list-vehicles-query.dto.js";
-import { toTenantVehicleResponse } from "./vehicle-response.mapper.js";
-import { CreateVehicleDto } from "./dto/create-vehicle.dto.js";
-import { UpdateVehicleDto } from "./dto/update-vehicle.dto.js";
-import { assertNonEmptyVehicleUpdate } from "./dto/update-vehicle.dto.js";
-import type { VehicleSummaryResponseDto } from "./dto/vehicle-summary-response.dto.js";
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { ListVehiclesQueryDto } from './dto/list-vehicles-query.dto.js';
+import { toTenantVehicleResponse } from './vehicle-response.mapper.js';
+import { CreateVehicleDto } from './dto/create-vehicle.dto.js';
+import { UpdateVehicleDto } from './dto/update-vehicle.dto.js';
+import { assertNonEmptyVehicleUpdate } from './dto/update-vehicle.dto.js';
+import type { VehicleSummaryResponseDto } from './dto/vehicle-summary-response.dto.js';
 
 function normalizeNullableText(
   value: string | null | undefined,
@@ -27,7 +27,7 @@ function normalizeNullableText(
 
 @Injectable()
 export class VehiclesService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   async findAllForTenant(tenantId: string, query: ListVehiclesQueryDto) {
     const {
@@ -54,27 +54,27 @@ export class VehiclesService {
       ...(fuelType ? { fuelType } : {}),
       ...(normalizedSearch
         ? {
-          OR: [
-            {
-              plate: {
-                contains: normalizedSearch,
-                mode: "insensitive",
+            OR: [
+              {
+                plate: {
+                  contains: normalizedSearch,
+                  mode: 'insensitive',
+                },
               },
-            },
-            {
-              make: {
-                contains: normalizedSearch,
-                mode: "insensitive",
+              {
+                make: {
+                  contains: normalizedSearch,
+                  mode: 'insensitive',
+                },
               },
-            },
-            {
-              model: {
-                contains: normalizedSearch,
-                mode: "insensitive",
+              {
+                model: {
+                  contains: normalizedSearch,
+                  mode: 'insensitive',
+                },
               },
-            },
-          ],
-        }
+            ],
+          }
         : {}),
     };
 
@@ -86,7 +86,7 @@ export class VehiclesService {
             [sortBy]: sortOrder,
           },
           {
-            id: "asc",
+            id: 'asc',
           },
         ],
         skip,
@@ -115,7 +115,7 @@ export class VehiclesService {
   ): Promise<VehicleSummaryResponseDto> {
     // Yalnızca ilgili Tenant'a ait araçları durumlarına göre grupla.
     const groups = await this.prisma.vehicle.groupBy({
-      by: ["fleetStatus"],
+      by: ['fleetStatus'],
       where: {
         tenantId,
       },
@@ -126,12 +126,12 @@ export class VehiclesService {
 
     // İlgili durum grubu bulunmazsa araç sayısını sıfır kabul et.
     const activeVehicles =
-      groups.find((group) => group.fleetStatus === FleetStatus.ACTIVE)
-        ?._count._all ?? 0;
+      groups.find((group) => group.fleetStatus === FleetStatus.ACTIVE)?._count
+        ._all ?? 0;
 
     const inactiveVehicles =
-      groups.find((group) => group.fleetStatus === FleetStatus.INACTIVE)
-        ?._count._all ?? 0;
+      groups.find((group) => group.fleetStatus === FleetStatus.INACTIVE)?._count
+        ._all ?? 0;
 
     return {
       totalVehicles: activeVehicles + inactiveVehicles,
@@ -149,7 +149,7 @@ export class VehiclesService {
     });
 
     if (!vehicle) {
-      throw new NotFoundException("Vehicle not found");
+      throw new NotFoundException('Vehicle not found');
     }
 
     return toTenantVehicleResponse(vehicle);
@@ -215,10 +215,10 @@ export class VehiclesService {
       // P2002: Veritabanındaki unique constraint ihlali.
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
+        error.code === 'P2002'
       ) {
         throw new ConflictException(
-          "A vehicle with this identifier already exists in your fleet",
+          'A vehicle with this identifier already exists in your fleet',
         );
       }
 
@@ -227,41 +227,81 @@ export class VehiclesService {
     }
   }
 
+  private async hasUpcomingConfirmedReservation(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    vehicleId: string,
+  ): Promise<boolean> {
+    const count = await tx.reservation.count({
+      where: {
+        tenantId,
+        vehicleId,
+        status: 'CONFIRMED',
+        returnAt: {
+          gt: new Date(),
+        },
+      },
+    });
+
+    return count > 0;
+  }
   //id doğru mu ? araç bu tenanta ait mi? araç beklenen önceki durumda mı?
   async updateStatusForTenant(
     tenantId: string,
     vehicleId: string,
     fleetStatus: FleetStatus,
   ) {
-    const previousStatus =
-      fleetStatus === FleetStatus.ACTIVE
-        ? FleetStatus.INACTIVE
-        : FleetStatus.ACTIVE;
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id"
+    FROM "Vehicle"
+    WHERE "id" = ${vehicleId}
+      AND "tenantId" = ${tenantId}
+    FOR UPDATE
+  `;
 
-    await this.prisma.vehicle.updateMany({
-      where: {
-        id: vehicleId,
-        tenantId,
-        fleetStatus: previousStatus,
-      },
-      data: {
-        fleetStatus,
-        deactivatedAt: fleetStatus === FleetStatus.INACTIVE ? new Date() : null,
-      },
+      if (rows.length === 0) {
+        throw new NotFoundException('Vehicle not found');
+      }
+
+      const vehicle = await tx.vehicle.findFirst({
+        where: {
+          id: vehicleId,
+          tenantId,
+        },
+      });
+
+      if (!vehicle) {
+        throw new NotFoundException('Vehicle not found');
+      }
+      
+      if (vehicle.fleetStatus === fleetStatus) {
+        return toTenantVehicleResponse(vehicle);
+      }
+
+      if (
+        fleetStatus === FleetStatus.INACTIVE &&
+        (await this.hasUpcomingConfirmedReservation(tx, tenantId, vehicleId))
+      ) {
+        throw new ConflictException(
+          'Vehicle has upcoming confirmed reservations',
+        );
+      }
+
+      const updatedVehicle = await tx.vehicle.update({
+        where: {
+          id: vehicleId,
+          tenantId,
+        },
+        data: {
+          fleetStatus,
+          deactivatedAt:
+            fleetStatus === FleetStatus.INACTIVE ? new Date() : null,
+        },
+      });
+
+      return toTenantVehicleResponse(updatedVehicle);
     });
-
-    const vehicle = await this.prisma.vehicle.findFirst({
-      where: {
-        id: vehicleId,
-        tenantId,
-      },
-    });
-
-    if (!vehicle) {
-      throw new NotFoundException("Vehicle not found");
-    }
-
-    return toTenantVehicleResponse(vehicle);
   }
 
   async updateForTenant(
@@ -282,14 +322,14 @@ export class VehiclesService {
 
     // 3. Araç yoksa veya başka Tenant'a aitse aynı hata döner.
     if (!existingVehicle) {
-      throw new NotFoundException("Vehicle not found");
+      throw new NotFoundException('Vehicle not found');
     }
 
     if (
       dto.odometerKm !== undefined &&
       dto.odometerKm < existingVehicle.odometerKm
     ) {
-      throw new BadRequestException("Vehicle odometer cannot be decreased.");
+      throw new BadRequestException('Vehicle odometer cannot be decreased.');
     }
 
     const data: Prisma.VehicleUpdateManyMutationInput = {
@@ -345,10 +385,10 @@ export class VehiclesService {
 
       ...(dto.currentLocationLabel !== undefined
         ? {
-          currentLocationLabel: normalizeNullableText(
-            dto.currentLocationLabel,
-          ),
-        }
+            currentLocationLabel: normalizeNullableText(
+              dto.currentLocationLabel,
+            ),
+          }
         : {}),
 
       // Opsiyonel sayısal bilgiler
@@ -366,21 +406,21 @@ export class VehiclesService {
       // Depozito tutarı
       ...(dto.depositAmount !== undefined
         ? {
-          depositAmount:
-            dto.depositAmount === null
-              ? null
-              : new Prisma.Decimal(dto.depositAmount),
-        }
+            depositAmount:
+              dto.depositAmount === null
+                ? null
+                : new Prisma.Decimal(dto.depositAmount),
+          }
         : {}),
 
       // Ek kilometre ücreti
       ...(dto.extraKmPrice !== undefined
         ? {
-          extraKmPrice:
-            dto.extraKmPrice === null
-              ? null
-              : new Prisma.Decimal(dto.extraKmPrice),
-        }
+            extraKmPrice:
+              dto.extraKmPrice === null
+                ? null
+                : new Prisma.Decimal(dto.extraKmPrice),
+          }
         : {}),
     };
 
@@ -400,10 +440,10 @@ export class VehiclesService {
     } catch (error: unknown) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
+        error.code === 'P2002'
       ) {
         throw new ConflictException(
-          "A vehicle with the same unique information already exists.",
+          'A vehicle with the same unique information already exists.',
         );
       }
 
@@ -419,11 +459,11 @@ export class VehiclesService {
       });
 
       if (!currentVehicle) {
-        throw new NotFoundException("Vehicle not found");
+        throw new NotFoundException('Vehicle not found');
       }
 
       throw new ConflictException(
-        "Vehicle could not be updated because its data has changed.",
+        'Vehicle could not be updated because its data has changed.',
       );
     }
 
@@ -435,7 +475,7 @@ export class VehiclesService {
     });
 
     if (!updatedVehicle) {
-      throw new NotFoundException("Vehicle not found");
+      throw new NotFoundException('Vehicle not found');
     }
 
     return toTenantVehicleResponse(updatedVehicle);

@@ -187,6 +187,21 @@ Public katalog servisleri tenant kapsamını bu context üzerinden belirler. İs
 Public tenant bilgi yanıtında dahili tenantId bulunmaz.
 
 Slug ve müşteri alan adı birbirinden bağımsız kavramlardır. Custom domain çözümleme, domain doğrulama, DNS ve TLS yönetimi I3 kapsamında uygulanmamıştır. Gelecekteki domain çözümleme mekanizması aynı güvenilir tenant context sözleşmesini kullanmalıdır.
+### 4.2. White-label ürün kararı ve I3 sınırı
+
+Nihai ürün bir pazaryeri değildir. Her kiralama şirketi kendi bağımsız domaininde müşterilerine hizmet verir; Next.js, NestJS ve PostgreSQL altyapısı ortaktır. Müşterinin tarayıcı adresinde ortak RentACar domaini veya tenant slug bulunması zorunlu değildir.
+
+I3 kapsamında slug tabanlı public API route'ları uygulanmıştır.
+Örneğin `GET /public/:slug/locations` gerçek backend
+sözleşmesidir, nihai müşteri site adresi değildir.
+
+Gelecekte doğrulanmış domain eşleştirmesi aynı public tenant resolver'a bağlanmalıdır. Domain veya slug tek başına kimlik doğrulama ya da yetkilendirme değildir. Public sorgular doğrulanmış tenant kapsamını ve kaynak uygunluğunu kullanmalı; admin sorguları mevcut doğrulanmış JWT/session bağlamına bağlı kalmalıdır. Host/forwarded header ve client tenantId değerleri körü körüne güvenilir kabul edilmez.
+
+I6, geçici geliştirme route'larını nihai domain yapısına sabitlememeli; H4/H10 ve I8–I10 güvenilir site bağlamı, link, cache ve state ayrımını korumalıdır. Custom domain sahipliği doğrulaması, DNS, HTTPS ve branding mevcut H/I serisine eklenmez; ticari yayından önce ayrı görevlerde tamamlanır.
+
+6–7 Aralık kararının açık sınırı: TenantDomain benzeri storage modeli ve migration mevcut H/I serisinde oluşturulmaz. Slug ile domain birbirinden bağımsızdır (ör. `kirsehirkirala.com` → `eda-elif-rent-a-car`). H2/H3/H5/H6, domain/slug ayrıntısına değil I3 tarafından doğrulanan ortak PublicTenantContext'e bağımlı olmalıdır. Domain modeli, doğrulama, ingress, DNS/TLS ve entegrasyon görevleri sonraki seri planlanırken ayrı issue'lara dönüştürülecektir. Bu planın ayrıntıları white-label dokümanının §6 bölümündedir.
+
+Ayrıntılı ürün kararı, güvenlik sınırları ve görev bazlı hatırlatmalar: [White-label tenancy](white-label-tenancy.md).
 
 ---
 

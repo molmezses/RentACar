@@ -31,6 +31,14 @@ Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](.
 | Müşteri/araç veri yaşam döngüsü | Ayrı Customer yönetimi ve Vehicle fiziksel silme/kişisel veri anonimleştirme sonraki seriye; canlı satış öncesi saklama, mevzuat ve güvenlik kapıları değerlendirilecek. | Açık |
 | Tenant oturum senkronizasyonu | G9 (#71) manuel QA sırasında aynı tarayıcının farklı sekmelerinde hesap değiştirildiğinde önceki şirkete ait UI bilgilerinin ekranda kaldığı gözlemlendi. Cookie paylaşımı beklenen davranıştır ancak eski UI state'i temizlenmeli ve sekmeler arasında oturum değişiklikleri senkronize edilmelidir. BroadcastChannel ve alternatif yöntemler değerlendirilecek. Ayrı issue açılacak. | Açık |
 
+### 6–7 Aralık 2026 — White-label domain/slug kararı ve sonraki seri planlama notu
+
+- **Kararlaştırıldı:** Tenant slug ve müşterinin domain'i bağımsızdır. Örnek: `kirsehirkirala.com` → `eda-elif-rent-a-car`; hostname parçalayarak slug üretme zorunluluğu yoktur.
+- **I3 sınırı:** Mevcut slug resolver ve PublicTenantContext korunur; TenantDomain modeli/migration ve gerçek domain altyapısı I3 veya mevcut H/I kapsamına eklenmez. H2/H3/H5/H6 ortak context'i kullanır; H4 güvenilir yapılandırılmış origin, I6 değiştirilebilir site-context adaptörü kullanır.
+- **Açık / sonraki seri / ticari yayın öncesi:** TenantDomain benzeri model ve lifecycle, domain sahipliği doğrulaması, DNS/TLS, trusted ingress, domain resolver, BFF/branding entegrasyonu, cache izolasyonu ve iki domain güvenlik/E2E testleri. Ayrıntılı görev üretim listesi ve kabul koşulları [white-label tenancy §6](../architecture/white-label-tenancy.md#6-decision-record--domain-and-slug-separation-67-december-2026) içinde. Yeni görevleri oluşturacak sohbet bu bölümü ve [AGENTS](../../AGENTS.md) planlama rehberini okumalı; yeni issue numarası/sorumlu henüz atanmadı.
+- **H/I çapraz inceleme:** 6 Aralık'ta #92–#98, #101 ve #108 canlı issue açıklamalarına ek teknik koşullar işlendi. ISSUE_HISTORY tarihsel arşivdir; güncel metni GitHub issue'dan oku. I3 hata sözleşmesi/limit/proxy, H2/H5/H7 ortak lock sırası ve H3/H5/I9/I10 quote/idempotency uyumu açık geliştirme kontrolleridir.
+- Bu dokümantasyon notu mevcut görev durumlarını değiştirmez veya özelliklerin uygulandığını göstermez. Yeni görev planlamasında güncel main ve PR/Projects durumu ayrıca doğrulanır.
+
 ### G9 — Açık teknik bulgu: Tenant Cross-Tab Session Synchronization
 
 - Tespit tarihi: 2026-12-01

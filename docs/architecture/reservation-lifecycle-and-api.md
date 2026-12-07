@@ -194,6 +194,11 @@ Nihai ürün bir pazaryeri değildir. Her kiralama şirketi kendi bağımsız do
 I3 kapsamında slug tabanlı public API route'ları uygulanmıştır.
 Örneğin `GET /public/:slug/locations` gerçek backend
 sözleşmesidir, nihai müşteri site adresi değildir.
+Uygulanan public katalog endpoint'leri ve tenant context
+sözleşmesi Bölüm 4.1'de tanımlanmıştır.
+H2/H3/H5/H6 ve I6 bu ortak sözleşmeyi esas almalıdır.
+Henüz uygulanmamış public rezervasyon endpoint'leri
+kavramsal tasarım niteliğindedir.
 
 Gelecekte doğrulanmış domain eşleştirmesi aynı public tenant resolver'a bağlanmalıdır. Domain veya slug tek başına kimlik doğrulama ya da yetkilendirme değildir. Public sorgular doğrulanmış tenant kapsamını ve kaynak uygunluğunu kullanmalı; admin sorguları mevcut doğrulanmış JWT/session bağlamına bağlı kalmalıdır. Host/forwarded header ve client tenantId değerleri körü körüne güvenilir kabul edilmez.
 

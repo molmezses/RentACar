@@ -1,0 +1,1 @@
+export const PUBLIC_REQUEST_BODY_LIMIT_BYTES = 100 * 1024;

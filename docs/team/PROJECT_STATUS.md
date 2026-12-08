@@ -21,6 +21,10 @@ Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](.
 | VIN / internalCode | D1 önerisindeki unique kısıtları güncel şemada yok; karar doğrulanmalı.            | Açık  |
 | F7 / G5            | Detay rotası hazır olmadan kullanıcıyı olmayan sayfaya yönlendirme.                | Açık  |
 | Canlıya hazırlık   | CI/CD, rate limiting, CSRF, loglama, backup ve dependency audit değerlendirilecek. | Açık  |
+| Public tenant context | I3 kapsamında slug tabanlı resolver ve tenant izolasyonlu public katalog API'leri geliştirildi. | In Review |
+| Public API güvenliği | IP ve tenant rate limit, request body limit, güvenli hata formatı ve Retry-After desteği geliştirildi. | In Review |
+| Production rate limiting | Ortak storage, trusted proxy, ingress sınırları ve gerçek trafik kapasitesi değerlendirilecek. | Açık |
+| API dependency audit | Critical: 0, High: 5, Moderate: 4, Low: 4. Production kapsamında 3 high bulgu devam ediyor. | Açık |
 
 | Hesapsız rezervasyon | Customer hesap değildir; her rezervasyonda bağımsız kayıt, e-posta ve doğum tarihi zorunlu, takip kodu ile sınırlı erişim; F8/F9 nihai mimari esas. | Kararlaştırıldı |
 | H/I başlangıç | G6–G9 tamamlanıp main'e merge ve regresyon doğrulanmadan yeni görev uygulamasına başlanmaz. | Bekliyor |
@@ -66,6 +70,7 @@ Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](.
 **Karar:**
 Bu bulgu G9 kapsamında kayıt altına alınmıştır.
 Çözüm ayrı bir issue kapsamında değerlendirilecektir.
+
 
 ## 3. Issue geçmişi
 
@@ -121,7 +126,7 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#89](https://github.com/molmezses/RentACar/issues/89) | H1 | Rezervasyon domain modelleri ve tenant bütünlüğü | Done |
 | [#90](https://github.com/molmezses/RentACar/issues/90) | I1 | Tenant Location CRUD ve güvenli silme | Done |
 | [#91](https://github.com/molmezses/RentACar/issues/91) | I2 | Tenant ExtraService CRUD ve güvenli katalog yaşam döngüsü | Done |
-| [#92](https://github.com/molmezses/RentACar/issues/92) | I3 | Public tenant context ve katalog sözleşmeleri | Backlog |
+| [#92](https://github.com/molmezses/RentACar/issues/92) | I3 | Public tenant context ve katalog sözleşmeleri | In Review |
 | [#93](https://github.com/molmezses/RentACar/issues/93) | H2 | Availability ve PostgreSQL concurrency koruması | Backlog |
 | [#94](https://github.com/molmezses/RentACar/issues/94) | H3 | Decimal fiyatlandırma ve public quote API | Backlog |
 | [#95](https://github.com/molmezses/RentACar/issues/95) | H4 | Reservation outbox ve güvenilir e-posta worker | Backlog |
@@ -144,4 +149,4 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | Geliştirici | Aktif issue | Durum |
 | ----------- | ----------- | ----- |
 | Mustafa | H1 - #89 - Rezervasyon domain modelleri ve tenant bütünlüğü | Done |
-| Eda | I1 — #90 — Tenant Location CRUD ve güvenli silme | Done 
+| Eda | I3 — #92 — Public tenant context ve katalog sözleşmeleri | In Review |

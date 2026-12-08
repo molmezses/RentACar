@@ -150,11 +150,55 @@ Backend:
 
 Mevcut projedeki tenant çözümleme ve route yapısı implementasyondan önce yeniden incelenmelidir.
 
-### 4.1. White-label ürün kararı ve I3 sınırı
+### 4.1. I3 – Public Tenant Resolver implementasyonu
+
+I3 kapsamında public tenant bağlamı, URL içerisinde bulunan tenant slug üzerinden çözümlenir.
+
+Uygulanan endpoint'ler:
+
+| Method | Endpoint | Açıklama |
+|---|---|---|
+| GET | `/public/:slug/tenant` | Public firma bilgileri |
+| GET | `/public/:slug/locations` | Rezervasyona uygun lokasyonlar |
+| GET | `/public/:slug/extra-services` | Aktif ek hizmetler |
+
+Bu endpoint'ler authentication gerektirmez.
+
+Public tenant erişim koşulları:
+
+- Tenant durumu `APPROVED` olmalıdır.
+- Tenant Admin kaydı bulunmalıdır.
+- Admin hesabının şifresi oluşturulmuş olmalıdır.
+- `activatedAt` ve `emailVerifiedAt` alanları dolu olmalıdır.
+- `disabledAt` alanı null olmalıdır.
+- Slug geçerli biçimde olmalıdır.
+
+Bulunamayan veya public erişime uygun olmayan tenant için aynı `404 RESOURCE_NOT_FOUND` yanıtı döndürülür.
+
+Backend tarafından oluşturulan `PublicTenantContext` aşağıdaki alanları içerir:
+
+- `tenantId`
+- `slug`
+- `name`
+- `timeZone`
+
+Public katalog servisleri tenant kapsamını bu context üzerinden belirler. İstemci tarafından gönderilen tenantId, JWT veya proxy header değerleri tenant context'i değiştiremez.
+
+Public tenant bilgi yanıtında dahili tenantId bulunmaz.
+
+Slug ve müşteri alan adı birbirinden bağımsız kavramlardır. Custom domain çözümleme, domain doğrulama, DNS ve TLS yönetimi I3 kapsamında uygulanmamıştır. Gelecekteki domain çözümleme mekanizması aynı güvenilir tenant context sözleşmesini kullanmalıdır.
+### 4.2. White-label ürün kararı ve I3 sınırı
 
 Nihai ürün bir pazaryeri değildir. Her kiralama şirketi kendi bağımsız domaininde müşterilerine hizmet verir; Next.js, NestJS ve PostgreSQL altyapısı ortaktır. Müşterinin tarayıcı adresinde ortak RentACar domaini veya tenant slug bulunması zorunlu değildir.
 
-I3 kapsamında açık slug tabanlı public API route'ları kullanılabilir. Örneğin `GET /public/:slug/locations` bir backend sözleşme önerisidir, nihai müşteri site adresi değildir. Bu bölümde ve dokümanın diğer bölümlerinde yer alan public endpoint örnekleri kavramsaldır; kesin route, hata ve context sözleşmesi I3 kapsamında H2/H3/H5/H6 ve I6 ile kararlaştırılıp belgelenir.
+I3 kapsamında slug tabanlı public API route'ları uygulanmıştır.
+Örneğin `GET /public/:slug/locations` gerçek backend
+sözleşmesidir, nihai müşteri site adresi değildir.
+Uygulanan public katalog endpoint'leri ve tenant context
+sözleşmesi Bölüm 4.1'de tanımlanmıştır.
+H2/H3/H5/H6 ve I6 bu ortak sözleşmeyi esas almalıdır.
+Henüz uygulanmamış public rezervasyon endpoint'leri
+kavramsal tasarım niteliğindedir.
 
 Gelecekte doğrulanmış domain eşleştirmesi aynı public tenant resolver'a bağlanmalıdır. Domain veya slug tek başına kimlik doğrulama ya da yetkilendirme değildir. Public sorgular doğrulanmış tenant kapsamını ve kaynak uygunluğunu kullanmalı; admin sorguları mevcut doğrulanmış JWT/session bağlamına bağlı kalmalıdır. Host/forwarded header ve client tenantId değerleri körü körüne güvenilir kabul edilmez.
 
@@ -669,7 +713,7 @@ Tenant Admin kendi lokasyonlarını yönetebilir.
 | GET    | `/tenant/locations/:id` | Lokasyon detayı                         |
 | PATCH  | `/tenant/locations/:id` | Lokasyon düzenle                        |
 | DELETE | `/tenant/locations/:id` | Lokasyonu sil                           |
-| GET    | `/public/locations`     | Rezervasyona uygun lokasyonları listele |
+| GET    | `/public/:slug/locations`| Rezervasyona uygun lokasyonları listele |
 
 ### 9.1. Oluşturma örneği
 
@@ -697,6 +741,41 @@ Public istekler yalnızca uygun aktif lokasyonları görüntüler.
 
 Silme işlemi tenant'ın yönetim deneyiminde gerçek bir kaldırma işlemi gibi çalışmalıdır; her şeyin yalnızca pasif durumda kalması zorunlu değildir.
 
+### 9.3. Public Location response sözleşmesi
+
+`GET /public/:slug/locations`
+
+HTTP `200 OK`
+
+```json
+[
+  {
+    "id": "location_123",
+    "name": "Ankara Airport",
+    "type": "AIRPORT",
+    "address": "Ankara, Türkiye",
+    "allowsPickup": true,
+    "allowsReturn": true,
+    "timeZone": "Europe/Istanbul"
+  }
+]
+```
+
+Public katalogda yalnızca:
+
+- Çözümlenen tenant'a ait,
+- `isActive = true`,
+- `deletedAt = null`,
+- Teslim alma veya iade işlemlerinden en az birine izin veren
+
+lokasyonlar listelenir.
+
+Sonuçlar önce name, ardından id alanına göre artan sırada döndürülür.
+
+Address ve timeZone alanları null olabilir. Dahili tenantId, isActive, deletedAt, createdAt ve updatedAt alanları public yanıtta bulunmaz.
+
+Uygun kayıt bulunmadığında boş dizi döndürülür.
+
 ---
 
 ## 10. ExtraService Yönetim API'leri
@@ -710,7 +789,7 @@ Silme işlemi tenant'ın yönetim deneyiminde gerçek bir kaldırma işlemi gibi
 | GET    | `/tenant/extra-services/:id` | Hizmet detayı            |
 | PATCH  | `/tenant/extra-services/:id` | Hizmet düzenle           |
 | DELETE | `/tenant/extra-services/:id` | Hizmeti sil              |
-| GET    | `/public/extra-services`     | Aktif hizmetleri listele |
+| GET    | `/public/:slug/extra-services` | Aktif hizmetleri listele |
 
 ### 10.1. Oluşturma örneği
 
@@ -735,6 +814,40 @@ Kurallar:
 - Rezervasyonda kullanılacak para birimiyle uyum aranır.
 - Güncel katalog değişiklikleri eski rezervasyon fiyatlarını etkilemez.
 - Geçmişte kullanılmış hizmetlerin silinmesi snapshot kayıtlarını bozmamalıdır.
+
+### 10.2. Public ExtraService response sözleşmesi
+
+`GET /public/:slug/extra-services`
+
+HTTP `200 OK`
+
+```json
+[
+  {
+    "id": "extra_123",
+    "name": "Bebek Koltuğu",
+    "description": "Çocuk güvenlik koltuğu",
+    "pricingType": "PER_DAY",
+    "price": "150.00",
+    "currency": "TRY",
+    "maxQuantity": 2
+  }
+]
+```
+
+Yalnızca çözümlenen tenant'a ait aktif ve silinmemiş ek hizmetler listelenir.
+
+- Price alanı iki ondalık basamaklı Decimal string olarak döndürülür.
+- PricingType alanı PER_DAY veya FIXED olabilir.
+- Currency alanı TRY, USD veya EUR olabilir.
+- Description alanı null olabilir.
+- MaxQuantity pozitif tam sayıdır.
+
+Sonuçlar önce name, ardından id alanına göre artan sırada döndürülür.
+
+Dahili tenantId, isActive, deletedAt, createdAt ve updatedAt alanları public yanıtta bulunmaz.
+
+Uygun kayıt bulunmadığında boş dizi döndürülür.
 
 ---
 
@@ -968,18 +1081,44 @@ Başarı ekranındaki takip kodu, e-posta tesliminden bağımsız olarak müşte
 
 Önerilen hata kodları:
 
-| Kod                       | HTTP | Açıklama                         |
-| ------------------------- | ---- | -------------------------------- |
-| VALIDATION_ERROR          | 400  | Geçersiz alanlar                 |
-| INVALID_DATE_RANGE        | 400  | Hatalı tarih aralığı             |
-| AGE_REQUIREMENT_NOT_MET   | 400  | Minimum yaş şartı sağlanmıyor    |
-| UNAUTHORIZED              | 401  | Kimlik doğrulaması gerekli       |
-| FORBIDDEN                 | 403  | İşlem yetkisi yok                |
-| RESOURCE_NOT_FOUND        | 404  | Kayıt bulunamadı veya erişilemez |
-| INVALID_RESERVATION_STATE | 409  | Durum geçişi geçersiz            |
-| RESERVATION_CONFLICT      | 409  | Araç müsaitlik çakışması         |
-| RATE_LIMITED              | 429  | İstek limiti aşıldı              |
-| INTERNAL_ERROR            | 500  | Beklenmeyen sunucu hatası        |
+| Kod | HTTP | Açıklama |
+|---|---|---|
+| VALIDATION_ERROR | 400 | Geçersiz alanlar veya hatalı istek |
+| INVALID_DATE_RANGE | 400 | Hatalı tarih aralığı |
+| AGE_REQUIREMENT_NOT_MET | 400 | Minimum yaş şartı sağlanmıyor |
+| UNAUTHORIZED | 401 | Kimlik doğrulaması gerekli |
+| FORBIDDEN | 403 | İşlem yetkisi yok |
+| RESOURCE_NOT_FOUND | 404 | Kayıt bulunamadı veya erişilemez |
+| CONFLICT | 409 | Kaynağın mevcut durumuyla çakışma |
+| INVALID_RESERVATION_STATE | 409 | Durum geçişi geçersiz |
+| RESERVATION_CONFLICT | 409 | Araç müsaitlik çakışması |
+| PAYLOAD_TOO_LARGE | 413 | İstek boyutu sınırı aşıldı |
+| RATE_LIMITED | 429 | İstek limiti aşıldı |
+| CLIENT_ERROR | 4xx | Özel hata kodu tanımlanmamış istemci hatası |
+| INTERNAL_ERROR | 5xx | Beklenmeyen sunucu hatası |
+
+### 14.1. I3 – Public API hata yönetimi
+
+I3 kapsamında public API hataları ortak response formatına dönüştürülür.
+
+```json
+{
+  "error": {
+    "code": "RESOURCE_NOT_FOUND",
+    "message": "Resource not found."
+  }
+}
+```
+
+Hata mesajları merkezi ve güvenli tanımlardan elde edilir.
+
+Exception stack trace, veritabanı hata ayrıntıları, hassas request verileri ve dahili tenant bilgileri public hata yanıtlarında paylaşılmaz.
+
+Özel hata kodu bulunmayan 4xx hatalar CLIENT_ERROR, 5xx hatalar INTERNAL_ERROR olarak eşlenir. Geçerli HTTP hata status değeri korunur.
+
+INVALID_RESERVATION_STATE, gelecekteki rezervasyon yönetimi implementasyonu için tanımlanmış bir mimari sözleşmedir. I3 public error enum'una dahil edilmemiştir.
+
+Public exception filter mevcut admin endpoint'lerine global olarak uygulanmaz.
 
 Public takip sorgusunda bulunamayan kodlar ve başka tenant'a ait kodlar arasında ayrım yapan hata metni kullanılmaz.
 
@@ -1025,6 +1164,61 @@ Hassas teknik hata ayrıntıları kullanıcıya gösterilmez.
 - Brute-force denemelerini sınırlama
 - Loglara plaintext kod yazmama
 - Public cevaplarda veri minimizasyonu
+
+### 15.5. I3 – Public API güvenlik implementasyonu
+
+I3 kapsamında aşağıdaki başlangıç güvenlik politikaları uygulanmıştır:
+
+| Politika | Değer |
+|---|---|
+| IP rate limit | 100 istek / 60 saniye |
+| Tenant rate limit | 5000 istek / 60 saniye |
+| JSON ve URL-encoded body limit | 100 KiB |
+| IPv6 rate limit subnet | /64 |
+| Trusted proxy | false |
+| Rate limit storage | In-memory |
+
+IP rate limit, public katalog endpoint'leri ve tenant slug değerleri arasında ortak uygulanır.
+
+Tenant rate limit, başarılı tenant çözümlemesinden sonra güvenilir tenantId üzerinden uygulanır.
+
+İki rate limit mekanizması birbirinden bağımsızdır.
+
+Limit aşıldığında HTTP 429 yanıtı döndürülür:
+
+```json
+{
+  "error": {
+    "code": "RATE_LIMITED",
+    "message": "Too many requests."
+  }
+}
+```
+
+Retry-After HTTP header değeri yeniden istek gönderilebilmesi için beklenmesi gereken saniye sayısını belirtir.
+
+Public JSON ve URL-encoded body parser hataları, tanımlanmış hata türleri için ortak public hata formatına dönüştürülür.
+
+Gzip ile sıkıştırılmış body ve Content-Length içermeyen chunked isteklerde boyut kontrolü test edilmiştir.
+
+Public rate limit ve exception filter mevcut admin authentication mekanizmasını değiştirmez.
+
+### 15.6. Production öncesi tamamlanacak güvenlik ve kapasite çalışmaları
+
+Mevcut I3 politikaları geliştirme aşaması için başlangıç değerleridir. Production kapasitesi doğrulanmış değildir.
+
+Production öncesinde:
+
+- Rate limit eşikleri gerçek trafik ve yük testlerine göre değerlendirilmelidir.
+- Çoklu API instance kullanımında ortak ve atomik rate limit storage sağlanmalıdır.
+- In-memory storage bellek kullanımı ve anahtar yaşam döngüsü değerlendirilmelidir.
+- Reverse proxy topolojisine uygun trusted proxy politikası belirlenmelidir.
+- HTTPS ve TLS yapılandırması tamamlanmalıdır.
+- Ingress seviyesinde request boyutu, bağlantı ve timeout sınırları uygulanmalıdır.
+- Desteklenmeyen body formatları, bilinmeyen parser hataları ve parser öncesi trafik koruması ayrıca değerlendirilmelidir.
+- Bağımlılık güvenliği bulguları giderilmeli veya güvenlik değerlendirmesiyle kayıt altına alınmalıdır.
+
+Custom domain yönetimi ve production altyapısının tamamlanması I3 implementasyonunun dışında tutulmuştur.
 
 ---
 

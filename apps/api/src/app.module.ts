@@ -13,6 +13,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
 import { LocationsModule } from './locations/locations.module.js';
 import { ExtraServicesModule } from './extra-services/extra-services.module.js';
 import { PublicTenantModule } from './public-tenant/public-tenant.module.js';
+import { AvailabilityModule } from "./reservations/availability/availability.module.js";
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { PublicTenantModule } from './public-tenant/public-tenant.module.js';
     LocationsModule,
     ExtraServicesModule,
     PublicTenantModule,
+    AvailabilityModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -169,6 +169,7 @@ Use the current Vitest configuration. Test results are recorded in pull requests
 | [Tenant authentication](docs/architecture/tenant-authentication.md) | Authentication, invitation and isolation design |
 | [Vehicle management](docs/architecture/vehicle-management.md) | Fleet requirements and domain design |
 | [Vehicle API contract](docs/architecture/vehicle-api-contract.md) | Vehicle request/response contracts |
+| [Location management (I4)](docs/architecture/location-management.md) | Tenant location UI, BFF integration, security and verification |
 | [Customer and reservation domain (F8)](docs/architecture/customer-reservation-domain.md) | Accountless booking, entities, pricing and historical snapshots |
 | [Reservation lifecycle and API contracts (F9)](docs/architecture/reservation-lifecycle-and-api.md) | State transitions, tracking, availability and notifications |
 | [White-label tenancy](docs/architecture/white-label-tenancy.md) | Independent company domains, shared infrastructure and public tenant routing boundaries |

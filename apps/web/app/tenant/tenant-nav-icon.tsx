@@ -4,7 +4,8 @@ type IconName =
   | "car"
   | "calendar"
   | "users"
-  | "settings";
+  | "settings"
+  | "location";
 
 type Props = {
   name: IconName;
@@ -67,6 +68,13 @@ export default function TenantNavIcon({ name }: Props) {
         <>
           <path d="M10 3h4l.6 2.2 2 1.1 2.2-.6 2 3.5-1.6 1.6v2.4l1.6 1.6-2 3.5-2.2-.6-2 1.1L14 21h-4l-.6-2.2-2-1.1-2.2.6-2-3.5 1.6-1.6v-2.4L3.2 9.2l2-3.5 2.2.6 2-1.1L10 3Z" />
           <circle cx="12" cy="12" r="3" />
+        </>
+      )}
+
+      {name === "location" && (
+        <>
+          <path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0Z" />
+          <circle cx="12" cy="10" r="2.5" />
         </>
       )}
     </svg>

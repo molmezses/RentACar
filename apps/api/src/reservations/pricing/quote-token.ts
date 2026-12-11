@@ -82,7 +82,7 @@ export function createQuoteToken(data: QuoteTokenData): string {
 export function verifyQuoteToken(token: string): QuoteTokenPayload {
   if (
     typeof token !== 'string' ||
-    token.length > 4096 ||
+    token.length > 8192 ||
     !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)
   ) {
     throw new BadRequestException('Invalid quote token');

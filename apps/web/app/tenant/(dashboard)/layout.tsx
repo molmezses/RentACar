@@ -1,7 +1,7 @@
 
 import type { ReactNode } from "react";
 import { Suspense } from "react";
-
+import { connection } from "next/server";
 import TenantSessionKeeper from "../session-keeper";
 import TenantSidebar from "./sidebar";
 import TenantHeader from "./header";
@@ -14,6 +14,8 @@ type TenantDashboardLayoutProps = {
 async function TenantDashboardFrame({
   children,
 }: TenantDashboardLayoutProps) {
+  await connection();
+
   const admin = await getTenantAdmin();
 
   return (

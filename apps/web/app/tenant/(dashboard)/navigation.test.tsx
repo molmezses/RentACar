@@ -313,3 +313,318 @@ describe("TenantHeader navigation", () => {
         },
     );
 });
+
+describe("TenantSidebar location navigation", () => {
+    it("Lokasyonlar bağlantısını gerçek Tenant lokasyon rotasına yönlendirir", () => {
+        renderSidebar();
+
+        const navigation = screen.getByRole(
+            "navigation",
+            {
+                name: "Şirket yönetimi",
+            },
+        );
+
+        expect(
+            within(navigation).getByRole("link", {
+                name: "Lokasyonlar",
+            }),
+        ).toHaveAttribute(
+            "href",
+            "/tenant/locations",
+        );
+    });
+
+    it.each([
+        "/tenant/locations",
+        "/tenant/locations/new",
+        "/tenant/locations/location-123/edit",
+    ])(
+        "%s rotasında Lokasyonlar menüsünü aktif gösterir",
+        (pathname) => {
+            renderSidebar(pathname);
+
+            expect(
+                screen.getByRole("link", {
+                    name: "Lokasyonlar",
+                }),
+            ).toHaveAttribute(
+                "aria-current",
+                "page",
+            );
+
+            expect(
+                screen.getByRole("link", {
+                    name: "Genel Bakış",
+                }),
+            ).not.toHaveAttribute(
+                "aria-current",
+            );
+
+            expect(
+                screen.getByRole("link", {
+                    name: "Araçlar",
+                }),
+            ).not.toHaveAttribute(
+                "aria-current",
+            );
+        },
+    );
+
+    it.each([
+        "/tenant",
+        "/tenant/vehicles",
+        "/tenant/vehicles/new",
+        "/tenant/vehicles/vehicle-123/edit",
+        "/tenant/locations-other",
+        "/tenant/locations123",
+    ])(
+        "%s rotasında Lokasyonlar menüsünü aktif göstermez",
+        (pathname) => {
+            renderSidebar(pathname);
+
+            expect(
+                screen.getByRole("link", {
+                    name: "Lokasyonlar",
+                }),
+            ).not.toHaveAttribute(
+                "aria-current",
+            );
+        },
+    );
+
+    it("lokasyon ekranında yalnızca Lokasyonlar bağlantısı aktif olur", () => {
+        renderSidebar(
+            "/tenant/locations/new",
+        );
+
+        const navigation = screen.getByRole(
+            "navigation",
+            {
+                name: "Şirket yönetimi",
+            },
+        );
+
+        const activeLinks = within(navigation)
+            .getAllByRole("link")
+            .filter(
+                (link) =>
+                    link.getAttribute(
+                        "aria-current",
+                    ) === "page",
+            );
+
+        expect(activeLinks).toHaveLength(1);
+
+        expect(activeLinks[0])
+            .toHaveAccessibleName(
+                "Lokasyonlar",
+            );
+    });
+
+    it("pathname değiştiğinde aktif menüyü günceller", () => {
+        const { rerender } =
+            renderSidebar("/tenant/vehicles");
+
+        expect(
+            screen.getByRole("link", {
+                name: "Araçlar",
+            }),
+        ).toHaveAttribute(
+            "aria-current",
+            "page",
+        );
+
+        pathnameMock.value =
+            "/tenant/locations";
+
+        rerender(
+            <TenantSidebar
+                email="admin@example.com"
+            />,
+        );
+
+        expect(
+            screen.getByRole("link", {
+                name: "Lokasyonlar",
+            }),
+        ).toHaveAttribute(
+            "aria-current",
+            "page",
+        );
+
+        expect(
+            screen.getByRole("link", {
+                name: "Araçlar",
+            }),
+        ).not.toHaveAttribute(
+            "aria-current",
+        );
+    });
+
+    it("mobil menüde Lokasyonlar bağlantısı seçildiğinde menüyü kapatır", async () => {
+        const user = userEvent.setup();
+
+        renderSidebar();
+
+        const toggleButton =
+            screen.getByRole("button", {
+                name: "Menüyü aç",
+            });
+
+        await user.click(toggleButton);
+
+        expect(toggleButton)
+            .toHaveAttribute(
+                "aria-expanded",
+                "true",
+            );
+
+        const locationsLink =
+            screen.getByRole("link", {
+                name: "Lokasyonlar",
+            });
+
+        locationsLink.addEventListener(
+            "click",
+            (event) => event.preventDefault(),
+            { once: true },
+        );
+
+        await user.click(locationsLink);
+
+        expect(toggleButton)
+            .toHaveAttribute(
+                "aria-expanded",
+                "false",
+            );
+
+        expect(
+            document.getElementById(
+                "tenant-sidebar-menu",
+            ),
+        ).toHaveClass("hidden");
+    });
+
+    it("Lokasyonlar bağlantısının erişilebilir ismini doğru gösterir", () => {
+        renderSidebar();
+
+        expect(
+            screen.getByRole("link", {
+                name: "Lokasyonlar",
+            }),
+        ).toHaveAccessibleName(
+            "Lokasyonlar",
+        );
+    });
+
+    it("Lokasyonlar ikonunu ekran okuyuculardan gizler", () => {
+        renderSidebar();
+
+        const link = screen.getByRole(
+            "link",
+            {
+                name: "Lokasyonlar",
+            },
+        );
+
+        expect(
+            link.querySelector("svg"),
+        ).toHaveAttribute(
+            "aria-hidden",
+            "true",
+        );
+    });
+
+    it("Lokasyonlar bağlantısı klavye ile seçilebilir", async () => {
+        const user = userEvent.setup();
+
+        renderSidebar();
+
+        await user.click(
+            screen.getByRole("button", {
+                name: "Menüyü aç",
+            }),
+        );
+
+        const locationsLink =
+            screen.getByRole("link", {
+                name: "Lokasyonlar",
+            });
+
+        await user.tab();
+        await user.tab();
+        await user.tab();
+
+        expect(locationsLink)
+            .toHaveFocus();
+
+        locationsLink.addEventListener(
+            "click",
+            (event) => event.preventDefault(),
+            { once: true },
+        );
+
+        await user.keyboard("{Enter}");
+
+        expect(
+            screen.getByRole("button", {
+                name: "Menüyü aç",
+            }),
+        ).toHaveAttribute(
+            "aria-expanded",
+            "false",
+        );
+    });
+});
+
+describe("TenantHeader location navigation", () => {
+    it.each([
+        {
+            pathname: "/tenant/locations",
+            title: "Lokasyon Yönetimi",
+        },
+        {
+            pathname: "/tenant/locations/new",
+            title: "Yeni Lokasyon",
+        },
+        {
+            pathname: "/tenant/locations/location-123/edit",
+            title: "Lokasyon Düzenle",
+        },
+    ])(
+        "$pathname rotasında doğru lokasyon başlığını gösterir",
+        ({ pathname, title }) => {
+            pathnameMock.value = pathname;
+
+            render(<TenantHeader />);
+
+            expect(
+                screen.getByRole("heading", {
+                    level: 2,
+                    name: title,
+                }),
+            ).toBeInTheDocument();
+
+            expect(
+                screen.getByText(
+                    `Yönetim Paneli / ${title}`,
+                ),
+            ).toBeInTheDocument();
+        },
+    );
+
+    it("benzer ancak geçersiz lokasyon rotasını lokasyon ekranı olarak değerlendirmez", () => {
+        pathnameMock.value =
+            "/tenant/locations-other";
+
+        render(<TenantHeader />);
+
+        expect(
+            screen.getByRole("heading", {
+                level: 2,
+                name: "Genel Bakış",
+            }),
+        ).toBeInTheDocument();
+    });
+});

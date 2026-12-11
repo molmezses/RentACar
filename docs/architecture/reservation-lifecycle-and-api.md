@@ -156,11 +156,11 @@ I3 kapsamında public tenant bağlamı, URL içerisinde bulunan tenant slug üze
 
 Uygulanan endpoint'ler:
 
-| Method | Endpoint | Açıklama |
-|---|---|---|
-| GET | `/public/:slug/tenant` | Public firma bilgileri |
-| GET | `/public/:slug/locations` | Rezervasyona uygun lokasyonlar |
-| GET | `/public/:slug/extra-services` | Aktif ek hizmetler |
+| Method | Endpoint                       | Açıklama                       |
+| ------ | ------------------------------ | ------------------------------ |
+| GET    | `/public/:slug/tenant`         | Public firma bilgileri         |
+| GET    | `/public/:slug/locations`      | Rezervasyona uygun lokasyonlar |
+| GET    | `/public/:slug/extra-services` | Aktif ek hizmetler             |
 
 Bu endpoint'ler authentication gerektirmez.
 
@@ -187,6 +187,7 @@ Public katalog servisleri tenant kapsamını bu context üzerinden belirler. İs
 Public tenant bilgi yanıtında dahili tenantId bulunmaz.
 
 Slug ve müşteri alan adı birbirinden bağımsız kavramlardır. Custom domain çözümleme, domain doğrulama, DNS ve TLS yönetimi I3 kapsamında uygulanmamıştır. Gelecekteki domain çözümleme mekanizması aynı güvenilir tenant context sözleşmesini kullanmalıdır.
+
 ### 4.2. White-label ürün kararı ve I3 sınırı
 
 Nihai ürün bir pazaryeri değildir. Her kiralama şirketi kendi bağımsız domaininde müşterilerine hizmet verir; Next.js, NestJS ve PostgreSQL altyapısı ortaktır. Müşterinin tarayıcı adresinde ortak RentACar domaini veya tenant slug bulunması zorunlu değildir.
@@ -706,14 +707,14 @@ Tenant Admin kendi lokasyonlarını yönetebilir.
 
 Önerilen endpoint'ler:
 
-| Method | Endpoint                | Açıklama                                |
-| ------ | ----------------------- | --------------------------------------- |
-| GET    | `/tenant/locations`     | Lokasyonları listele                    |
-| POST   | `/tenant/locations`     | Lokasyon oluştur                        |
-| GET    | `/tenant/locations/:id` | Lokasyon detayı                         |
-| PATCH  | `/tenant/locations/:id` | Lokasyon düzenle                        |
-| DELETE | `/tenant/locations/:id` | Lokasyonu sil                           |
-| GET    | `/public/:slug/locations`| Rezervasyona uygun lokasyonları listele |
+| Method | Endpoint                  | Açıklama                                |
+| ------ | ------------------------- | --------------------------------------- |
+| GET    | `/tenant/locations`       | Lokasyonları listele                    |
+| POST   | `/tenant/locations`       | Lokasyon oluştur                        |
+| GET    | `/tenant/locations/:id`   | Lokasyon detayı                         |
+| PATCH  | `/tenant/locations/:id`   | Lokasyon düzenle                        |
+| DELETE | `/tenant/locations/:id`   | Lokasyonu sil                           |
+| GET    | `/public/:slug/locations` | Rezervasyona uygun lokasyonları listele |
 
 ### 9.1. Oluşturma örneği
 
@@ -782,13 +783,13 @@ Uygun kayıt bulunmadığında boş dizi döndürülür.
 
 Önerilen endpoint'ler:
 
-| Method | Endpoint                     | Açıklama                 |
-| ------ | ---------------------------- | ------------------------ |
-| GET    | `/tenant/extra-services`     | Hizmetleri listele       |
-| POST   | `/tenant/extra-services`     | Hizmet oluştur           |
-| GET    | `/tenant/extra-services/:id` | Hizmet detayı            |
-| PATCH  | `/tenant/extra-services/:id` | Hizmet düzenle           |
-| DELETE | `/tenant/extra-services/:id` | Hizmeti sil              |
+| Method | Endpoint                       | Açıklama                 |
+| ------ | ------------------------------ | ------------------------ |
+| GET    | `/tenant/extra-services`       | Hizmetleri listele       |
+| POST   | `/tenant/extra-services`       | Hizmet oluştur           |
+| GET    | `/tenant/extra-services/:id`   | Hizmet detayı            |
+| PATCH  | `/tenant/extra-services/:id`   | Hizmet düzenle           |
+| DELETE | `/tenant/extra-services/:id`   | Hizmeti sil              |
 | GET    | `/public/:slug/extra-services` | Aktif hizmetleri listele |
 
 ### 10.1. Oluşturma örneği
@@ -855,60 +856,143 @@ Uygun kayıt bulunmadığında boş dizi döndürülür.
 
 ### 11.1. Amaç
 
-Müşteri rezervasyon oluşturmadan önce toplam fiyatı görebilmelidir.
+H3 kapsamında müşteri, rezervasyon oluşturmadan önce
+güncel kiralama fiyatını hesaplatabilir.
 
-Önerilen endpoint:
+Endpoint:
 
-`POST /public/reservations/quote`
+`POST /public/:slug/reservations/quote`
+
+- Authentication gerektirmez.
+- Tenant, URL'deki slug üzerinden backend tarafından çözülür.
+- Public rate limit uygulanır.
+- Rezervasyon veya fiyat teklifi kaydı oluşturmaz.
+- Aracı geçici olarak bloke etmez.
 
 ### 11.2. Request
 
 ```json
 {
-  "vehicleId": "vehicle_123",
-  "pickupLocationId": "location_1",
-  "returnLocationId": "location_2",
-  "pickupAt": "2026-12-15T07:30:00Z",
-  "returnAt": "2026-12-20T15:00:00Z",
+  "vehicleId": "vehicle-123",
+  "pickupLocationId": "location-1",
+  "returnLocationId": "location-2",
+  "pickupAt": "2027-01-10T13:00:00+03:00",
+  "returnAt": "2027-01-13T13:00:00+03:00",
   "extras": [
     {
-      "extraServiceId": "extra_1",
+      "extraServiceId": "extra-1",
       "quantity": 2
     }
   ]
 }
 ```
 
+`extras` opsiyoneldir ve en fazla 20 seçim içerir.
+
+İstemci `tenantId`, `dailyPrice`, `rentalTotal`
+veya diğer fiyat alanlarını gönderemez.
+
 ### 11.3. Response
+
+HTTP 200 OK
 
 ```json
 {
-  "rentalDays": 6,
+  "rentalDays": 3,
   "dailyPrice": "1500.00",
-  "vehicleTotal": "9000.00",
-  "extrasTotal": "1800.00",
-  "rentalTotal": "10800.00",
+  "vehicleTotal": "4500.00",
+  "extrasTotal": "900.00",
+  "rentalTotal": "5400.00",
   "depositAmount": "3000.00",
-  "currency": "TRY"
+  "currency": "TRY",
+  "quoteToken": "<signed-token>"
 }
 ```
 
-### 11.4. Kurallar
+Para değerleri iki ondalık basamaklı string olarak döner.
+Depozito tanımlanmamışsa `null` olabilir.
 
-- Fiyat yalnızca backend'de hesaplanır.
-- Güncel araç ve ek hizmet bedelleri veritabanından okunur.
-- Başlayan her 24 saat için bir günlük ücret uygulanır.
-- Ek hizmetlerde `PER_DAY` ve `FIXED` türleri desteklenir.
-- Depozito ayrı gösterilir.
-- Para alanları Decimal hassasiyetini koruyacak şekilde string olarak döndürülür.
-- Fiyat teklifi rezervasyon oluşturmaz.
-- Fiyat teklifi kesin rezervasyon garantisi vermez.
+### 11.4. Fiyatlandırma kuralları
 
-Rezervasyon oluşturulurken fiyat yeniden doğrulanır ve snapshot olarak saklanır.
+- Başlayan her 24 saat için bir kiralama günü hesaplanır.
+- Kiralama süresi en fazla 90 gündür.
+- Araç ücreti = dailyPrice × rentalDays.
+- PER_DAY ek hizmet = price × quantity × rentalDays.
+- FIXED ek hizmet = price × quantity.
+- rentalTotal = vehicleTotal + extrasTotal.
+- Depozito rentalTotal değerine dahil edilmez.
+- Prisma Decimal kullanılır; float aritmetiği kullanılmaz.
+- Para birimleri eşleşmelidir.
+- Pasif araçlar ve geçersiz ek hizmetler reddedilir.
+- CONFIRMED rezervasyonlarla tarih çakışması kontrol edilir.
+- Lokasyonların tenant sahipliği ve saat dilimleri doğrulanır.
 
-İleride teklifin belirli süre sabit tutulması istenirse quote ID ve geçerlilik süresi ayrı bir özellik olarak tasarlanabilir.
+### 11.5. Quote token
 
----
+H3, 10 dakika geçerli HMAC-SHA256 imzalı
+bir `quoteToken` oluşturur.
+
+Token şu bilgileri içerir:
+
+- Token sürümü ve benzersiz quoteId
+- Tenant, araç ve lokasyon kimlikleri
+- UTC alış ve iade zamanları
+- Ek hizmet seçimleri ve adetleri
+- Kiralama günü ve hesaplanan fiyatlar
+- Para birimi ve depozito
+- issuedAt ve expiresAt
+
+Token imzalanır, şifrelenmez. İçerisine müşteri
+kişisel bilgileri yerleştirilmez.
+
+Token fiyatı sabitlemez, rezervasyon oluşturmaz
+ve araç müsaitliğini garanti etmez.
+
+### 11.6. H5 entegrasyon sözleşmesi
+
+Rezervasyon oluşturulurken H5:
+
+1. Token imzasını, sürümünü ve süresini doğrular.
+2. Token'ın tenant, araç, lokasyon, tarih ve ek hizmet
+   seçimleriyle eşleştiğini doğrular.
+3. Güncel fiyatları güvenilir backend verilerinden
+   yeniden hesaplar.
+4. Güncel fiyat ile token fiyatını karşılaştırır.
+5. Fiyat değişmişse eski teklifi reddeder;
+   müşterinin yeni teklif alması gerekir.
+6. Rezervasyonu transaction içinde oluşturur
+   ve fiyat snapshot'larını saklar.
+7. Müsaitlik ve eşzamanlılık güvenliğini yeniden
+   kontrol eder.
+
+Tekrar gönderilen rezervasyon istekleri için
+idempotency ve replay koruması H5 kapsamındadır.
+
+Bu işlemler henüz H3 tarafından gerçekleştirilmez.
+
+### 11.7. Hata durumları
+
+- 400: Geçersiz DTO, tarih, lokasyon veya ek hizmet.
+- 404: Geçersiz ya da erişilemeyen public tenant.
+- 409: Seçilen araç müsait değil.
+- 429: Public istek sınırı aşıldı.
+- 500: Beklenmeyen sunucu hatası.
+
+PublicExceptionFilter ortak hata yanıtı biçimini uygular.
+
+### 11.8. Test kapsamı
+
+H3 kapsamında:
+
+- Fiyat hesaplama ve token unit testleri
+- DTO doğrulama testleri
+- Public Quote HTTP testleri
+- Gerçek PostgreSQL entegrasyon testleri
+
+uygulanmıştır.
+
+H5 rezervasyon oluşturma ve token tüketim
+testleri ayrıca tamamlanacaktır.
 
 ## 12. Tarih, Saat ve Zaman Dilimi
 
@@ -1081,21 +1165,21 @@ Başarı ekranındaki takip kodu, e-posta tesliminden bağımsız olarak müşte
 
 Önerilen hata kodları:
 
-| Kod | HTTP | Açıklama |
-|---|---|---|
-| VALIDATION_ERROR | 400 | Geçersiz alanlar veya hatalı istek |
-| INVALID_DATE_RANGE | 400 | Hatalı tarih aralığı |
-| AGE_REQUIREMENT_NOT_MET | 400 | Minimum yaş şartı sağlanmıyor |
-| UNAUTHORIZED | 401 | Kimlik doğrulaması gerekli |
-| FORBIDDEN | 403 | İşlem yetkisi yok |
-| RESOURCE_NOT_FOUND | 404 | Kayıt bulunamadı veya erişilemez |
-| CONFLICT | 409 | Kaynağın mevcut durumuyla çakışma |
-| INVALID_RESERVATION_STATE | 409 | Durum geçişi geçersiz |
-| RESERVATION_CONFLICT | 409 | Araç müsaitlik çakışması |
-| PAYLOAD_TOO_LARGE | 413 | İstek boyutu sınırı aşıldı |
-| RATE_LIMITED | 429 | İstek limiti aşıldı |
-| CLIENT_ERROR | 4xx | Özel hata kodu tanımlanmamış istemci hatası |
-| INTERNAL_ERROR | 5xx | Beklenmeyen sunucu hatası |
+| Kod                       | HTTP | Açıklama                                    |
+| ------------------------- | ---- | ------------------------------------------- |
+| VALIDATION_ERROR          | 400  | Geçersiz alanlar veya hatalı istek          |
+| INVALID_DATE_RANGE        | 400  | Hatalı tarih aralığı                        |
+| AGE_REQUIREMENT_NOT_MET   | 400  | Minimum yaş şartı sağlanmıyor               |
+| UNAUTHORIZED              | 401  | Kimlik doğrulaması gerekli                  |
+| FORBIDDEN                 | 403  | İşlem yetkisi yok                           |
+| RESOURCE_NOT_FOUND        | 404  | Kayıt bulunamadı veya erişilemez            |
+| CONFLICT                  | 409  | Kaynağın mevcut durumuyla çakışma           |
+| INVALID_RESERVATION_STATE | 409  | Durum geçişi geçersiz                       |
+| RESERVATION_CONFLICT      | 409  | Araç müsaitlik çakışması                    |
+| PAYLOAD_TOO_LARGE         | 413  | İstek boyutu sınırı aşıldı                  |
+| RATE_LIMITED              | 429  | İstek limiti aşıldı                         |
+| CLIENT_ERROR              | 4xx  | Özel hata kodu tanımlanmamış istemci hatası |
+| INTERNAL_ERROR            | 5xx  | Beklenmeyen sunucu hatası                   |
 
 ### 14.1. I3 – Public API hata yönetimi
 
@@ -1169,14 +1253,14 @@ Hassas teknik hata ayrıntıları kullanıcıya gösterilmez.
 
 I3 kapsamında aşağıdaki başlangıç güvenlik politikaları uygulanmıştır:
 
-| Politika | Değer |
-|---|---|
-| IP rate limit | 100 istek / 60 saniye |
-| Tenant rate limit | 5000 istek / 60 saniye |
-| JSON ve URL-encoded body limit | 100 KiB |
-| IPv6 rate limit subnet | /64 |
-| Trusted proxy | false |
-| Rate limit storage | In-memory |
+| Politika                       | Değer                  |
+| ------------------------------ | ---------------------- |
+| IP rate limit                  | 100 istek / 60 saniye  |
+| Tenant rate limit              | 5000 istek / 60 saniye |
+| JSON ve URL-encoded body limit | 100 KiB                |
+| IPv6 rate limit subnet         | /64                    |
+| Trusted proxy                  | false                  |
+| Rate limit storage             | In-memory              |
 
 IP rate limit, public katalog endpoint'leri ve tenant slug değerleri arasında ortak uygulanır.
 

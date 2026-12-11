@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, ConflictException} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   FleetStatus,
@@ -214,4 +214,38 @@ export class AvailabilityService {
       limit,
     );
   }
+
+  async assertVehicleAvailable(
+    tenantId: string,
+    vehicleId: string,
+    pickupAt: Date,
+    returnAt: Date
+  ):Promise<void>{
+    
+    this.validateDateRange(pickupAt,returnAt);
+
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where:{
+        id: vehicleId,
+        tenantId,
+        fleetStatus: FleetStatus.ACTIVE,
+        reservations: {
+          none:{
+            status: ReservationStatus.CONFIRMED,
+            pickupAt: { lt: returnAt},
+            returnAt: { gt: pickupAt},
+          },
+        },
+      },
+      select:{
+        id: true,
+      }
+    });
+
+    if (!vehicle) {
+      throw new ConflictException("Vehicle is not available for the selected dates.")
+    }
+
+  }
+
 }

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -12,6 +12,7 @@ import { AvailabilityService } from './availability.service.js';
 describe('AvailabilityService', () => {
   const findMany = vi.fn();
   const findFirst = vi.fn();
+  const findVehicleFirst = vi.fn();
 
   let service: AvailabilityService;
 
@@ -75,8 +76,13 @@ describe('AvailabilityService', () => {
     vi.resetAllMocks();
 
     const prisma = {
-      vehicle: { findMany },
-      location: { findFirst },
+      vehicle: {
+        findMany,
+        findFirst: findVehicleFirst,
+      },
+      location: {
+        findFirst,
+      },
     } as unknown as PrismaService;
 
     service = new AvailabilityService(prisma);
@@ -632,4 +638,86 @@ describe('AvailabilityService', () => {
 
     expect(findMany).not.toHaveBeenCalled();
   });
+
+  it('accepts an available vehicle', async () => {
+    findVehicleFirst.mockResolvedValue({
+      id: 'vehicle-a',
+    });
+
+    await expect(
+      service.assertVehicleAvailable(
+        'tenant-a',
+        'vehicle-a',
+        pickupAt,
+        returnAt,
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(findVehicleFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'vehicle-a',
+        tenantId: 'tenant-a',
+        fleetStatus: FleetStatus.ACTIVE,
+        reservations: {
+          none: {
+            status: ReservationStatus.CONFIRMED,
+            pickupAt: { lt: returnAt },
+            returnAt: { gt: pickupAt },
+          },
+        },
+      },
+      select: {
+        id: true,
+      },
+    });
+  });
+
+  it('rejects an unavailable vehicle with ConflictException', async () => {
+    findVehicleFirst.mockResolvedValue(null);
+
+    await expect(
+      service.assertVehicleAvailable(
+        'tenant-a',
+        'vehicle-a',
+        pickupAt,
+        returnAt,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('always scopes vehicle availability to the tenant', async () => {
+    findVehicleFirst.mockResolvedValue(null);
+
+    await expect(
+      service.assertVehicleAvailable(
+        'tenant-b',
+        'vehicle-a',
+        pickupAt,
+        returnAt,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(findVehicleFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'vehicle-a',
+          tenantId: 'tenant-b',
+        }),
+      }),
+    );
+  });
+
+  it('rejects invalid dates before querying the vehicle', async () => {
+    await expect(
+      service.assertVehicleAvailable(
+        'tenant-a',
+        'vehicle-a',
+        returnAt,
+        pickupAt,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(findVehicleFirst).not.toHaveBeenCalled();
+  });
+  
 });

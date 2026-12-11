@@ -14,6 +14,7 @@ import { LocationsModule } from './locations/locations.module.js';
 import { ExtraServicesModule } from './extra-services/extra-services.module.js';
 import { PublicTenantModule } from './public-tenant/public-tenant.module.js';
 import { AvailabilityModule } from "./reservations/availability/availability.module.js";
+import { PricingModule } from "./reservations/pricing/pricing.module.js";
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { AvailabilityModule } from "./reservations/availability/availability.mod
     ExtraServicesModule,
     PublicTenantModule,
     AvailabilityModule,
+    PricingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

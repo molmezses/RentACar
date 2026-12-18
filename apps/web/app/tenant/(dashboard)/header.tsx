@@ -21,6 +21,12 @@ export default function TenantHeader() {
     title = "Yeni Lokasyon";
   } else if (/^\/tenant\/locations\/[^/]+\/edit$/.test(pathname)) {
     title = "Lokasyon Düzenle";
+  } else if (pathname === "/tenant/extra-services") {
+    title = "Ek Hizmet Yönetimi";
+  } else if (pathname === "/tenant/extra-services/new") {
+    title = "Yeni Ek Hizmet";
+  } else if (/^\/tenant\/extra-services\/[^/]+\/edit$/.test(pathname)) {
+    title = "Ek Hizmeti Düzenle";
   }
 
   return (

@@ -29,6 +29,10 @@ export default function TenantSidebar({
     pathname === "/tenant/locations" ||
     pathname.startsWith("/tenant/locations/");
 
+  const isExtraServicesActive =
+    pathname === "/tenant/extra-services" ||
+    pathname.startsWith("/tenant/extra-services/");
+
   return (
     <aside className="w-full shrink-0 bg-[#13241f] text-white md:sticky md:top-0 md:flex md:h-screen md:w-64 md:flex-col">
       {/* LOGO + MOBİL MENÜ BUTONU */}
@@ -151,6 +155,21 @@ export default function TenantSidebar({
           >
             <TenantNavIcon name="location" />
             <span>Lokasyonlar</span>
+          </Link>
+
+          <Link
+            href="/tenant/extra-services"
+            aria-current={
+              isExtraServicesActive ? "page" : undefined
+            }
+            onClick={() => setMobileMenuOpen(false)}
+            className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 ${isExtraServicesActive
+                ? "bg-[#285344] text-white"
+                : "text-[#b7c9c1] hover:bg-white/10 hover:text-white"
+              }`}
+          >
+            <TenantNavIcon name="extra-service" />
+            <span>Ek Hizmetler</span>
           </Link>
 
           <div className="flex items-center justify-between rounded-xl px-4 py-3 text-sm text-[#b7c9c1]">

@@ -7,6 +7,7 @@ import FleetSummary from "@/components/dashboard/FleetSummary";
 import FleetSummarySkeleton from "@/components/dashboard/FleetSummarySkeleton";
 import { getVehicleSummary } from "@/lib/server/vehicle-summary";
 import DashboardManagementCards from "@/components/dashboard/DashboardManagementCards";
+import { connection } from "next/server";
 
 type TenantProfile = {
   id: string;
@@ -79,12 +80,16 @@ async function getTenantProfile(
 }
 
 async function TenantFleetSummary() {
+  await connection();
+
   const summary = await getVehicleSummary();
 
   return <FleetSummary summary={summary} />;
 }
 
 async function TenantOverviewContent() {
+  await connection();
+
   const admin = await getTenantAdmin();
 
   const tenant = await getTenantProfile(

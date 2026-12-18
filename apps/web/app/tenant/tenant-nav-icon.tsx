@@ -5,7 +5,8 @@ type IconName =
   | "calendar"
   | "users"
   | "settings"
-  | "location";
+  | "location"
+  | "extra-service";
 
 type Props = {
   name: IconName;
@@ -75,6 +76,20 @@ export default function TenantNavIcon({ name }: Props) {
         <>
           <path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0Z" />
           <circle cx="12" cy="10" r="2.5" />
+        </>
+      )}
+
+      {name === "extra-service" && (
+        <>
+          <rect
+            x="4"
+            y="4"
+            width="16"
+            height="16"
+            rx="3"
+          />
+          <path d="M12 8v8" />
+          <path d="M8 12h8" />
         </>
       )}
     </svg>

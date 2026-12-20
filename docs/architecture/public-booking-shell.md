@@ -207,42 +207,98 @@ response from the Proxy.
 
 The layout retains its independent tenant validation.
 
-## Open Decisions and Known Limitations
+## Architecture Decisions and Known Limitations
 
-### Trusted Client IP Forwarding
-
-The existing backend trusted proxy configuration does
-not yet establish a trusted client IP forwarding chain
-for production deployment.
-
-Multiple public users behind the Next.js BFF may
-therefore share the same backend IP rate limit.
-
-Deployment topology and trusted ingress boundaries
-must be agreed with the backend reviewer.
-
-Untrusted forwarded headers must not be accepted
-blindly.
+The following architecture decisions were agreed
+during the review of PR #127 on December 20, 2026.
 
 ### Proxy Request Overhead
 
-The Proxy and public layout may perform separate
-tenant lookups for the same page request.
+Decision: Accepted for the MVP.
 
-Local verification observed two backend requests
-during one successful frontend page request.
+The route-scoped Proxy is retained to ensure that
+unknown tenants return an actual HTTP 404 response
+before page streaming begins.
 
-Rate limiting must remain enabled.
+The public layout retains its independent tenant
+validation.
+
+This approach performs two backend tenant lookups
+during a successful full public page request.
+
+Local verification confirmed the following rate
+limit consumption:
+
+| Operation | Remaining Requests |
+| --- | ---: |
+| Initial direct backend request | 99 |
+| Frontend Proxy tenant lookup | 98 |
+| Public layout tenant lookup | 97 |
+| Final direct backend request | 96 |
+
+The duplicate lookup is an accepted MVP performance
+cost.
+
+With a limit of 100 public requests per 60 seconds,
+approximately 50 successful full page requests could
+consume the available quota if no other requests
+share the same rate limit bucket.
+
+No additional tenant cache or header-based tenant
+validation mechanism will be introduced in I6.
+
+Rate limiting remains enabled.
+
+### Trusted Client IP Forwarding
+
+Decision: Deferred to a separate pre-production
+security work item.
+
+The planned production architecture will use a
+trusted reverse proxy or ingress and a private
+NestJS API.
+
+The deployment topology and trusted forwarding
+boundaries have not yet been finalized.
+
+The existing backend configuration remains
+`trust proxy: false`.
+
+Public frontend requests must not blindly forward
+client-controlled `X-Forwarded-For` headers.
+
+Multiple users behind the Next.js application may
+share the same backend IP rate limit.
+
+Trusted client IP propagation and distributed rate
+limiting must be addressed in a separate security
+work item before production release.
+
+### Rate Limit Observations
 
 Repeated HTTP 429 responses were observed during
-development-mode browser testing.
+earlier development-mode browser testing.
 
 Subsequent production-mode navigation tests returned
-HTTP 200, but the exact cause of the repeated
-development-mode rate limiting was not established.
+HTTP 200.
 
-Proxy overhead and trusted IP forwarding remain open
-review items and production-readiness risks.
+Controlled local testing confirmed that the first
+100 requests succeeded and request 101 returned
+HTTP 429.
+
+Both the public BFF and the public booking Proxy
+preserved HTTP 429 and the Retry-After header.
+
+The duplicate tenant lookup contributes to rate
+limit consumption.
+
+However, the exact trigger of the earlier unexpected
+development-mode HTTP 429 responses was not
+established.
+
+This observation must not be interpreted as a
+complete resolution of production client IP
+forwarding or distributed rate limiting.
 
 ### Future Booking Integration
 
@@ -288,22 +344,87 @@ Coverage includes:
 
 ## Manual Verification
 
-Verified scenarios:
+Manual verification was completed on December 20,
+2026, using the local backend and a production-mode
+Next.js frontend.
 
-- Public page for an existing tenant
-- HTTP 404 for an unknown tenant
-- Public tenant BFF responses
-- Public location BFF responses
-- Public extra service BFF responses
-- Different catalog responses for two real tenants
-- No-store headers on public catalog responses
-- Production-mode reservation and tracking navigation
+### HTTP Status Verification
+
+| Scenario | Expected | Actual |
+| --- | ---: | ---: |
+| Existing first tenant | 200 | 200 |
+| Existing second tenant | 200 | 200 |
+| Unknown tenant booking page | 404 | 404 |
+| Unknown tenant tracking page | 404 | 404 |
+
+### Rate Limit Verification
+
+| Scenario | Result |
+| --- | --- |
+| First 100 backend public requests | HTTP 200 |
+| Backend request 101 | HTTP 429 |
+| Backend Retry-After | 56 seconds |
+| Public BFF rate limit response | HTTP 429 |
+| Public BFF Retry-After | 54 seconds |
+| Public booking Proxy rate limit response | HTTP 429 |
+| Public booking Proxy Retry-After | 58 seconds |
+| Public rate limit error code | RATE_LIMITED |
+| Public error message | Safe Turkish message |
+| Public BFF and Proxy error cache policy | no-store |
+
+Retry-After values were observed during separate
+requests and reflect the remaining rate limit
+waiting period.
+
+### Tenant Isolation
+
+Two existing tenants were tested through the same
+frontend application.
+
+| Resource | First Tenant | Second Tenant |
+| --- | --- | --- |
+| Tenant profile | Correct | Correct |
+| Locations | 2 records | 0 records |
+| Extra services | 5 records | 0 records |
+| HTTP status | 200 | 200 |
+| Cache-Control | no-store | no-store |
+
+The second tenant did not receive the first tenant's
+catalog records.
 
 One of the tested tenants had an empty catalog.
 
-Two populated live catalogs, full mobile verification
-and production trusted-proxy behavior require
-additional verification.
+Isolation between two populated live catalogs was
+not manually verified.
+
+### Responsive UI Verification
+
+Manual responsive checks were completed at the
+following viewport widths:
+
+- 320 px
+- 390 px
+- 768 px
+
+Verified scenarios:
+
+- Company name visibility
+- Header and footer layout
+- Reservation and tracking navigation
+- No horizontal overflow
+- Navigation link accessibility
+- Tenant-specific company information and links
+
+No layout issues were reported during these checks.
+
+### Remaining Production Verification
+
+Trusted client IP propagation and distributed rate
+limiting remain deferred production-readiness work.
+
+The earlier unexpected development-mode HTTP 429
+responses were not conclusively attributed to a
+specific request pattern.
 
 ## Database and Local Setup
 

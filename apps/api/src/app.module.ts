@@ -16,6 +16,8 @@ import { PublicTenantModule } from './public-tenant/public-tenant.module.js';
 import { AvailabilityModule } from "./reservations/availability/availability.module.js";
 import { PricingModule } from "./reservations/pricing/pricing.module.js";
 
+import { ReservationOutboxModule } from './reservations/outbox/reservation-outbox.module.js';
+
 @Module({
   imports: [
     PrismaModule,
@@ -29,6 +31,7 @@ import { PricingModule } from "./reservations/pricing/pricing.module.js";
     PublicTenantModule,
     AvailabilityModule,
     PricingModule,
+    ReservationOutboxModule,
   ],
   controllers: [AppController],
   providers: [AppService],

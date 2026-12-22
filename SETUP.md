@@ -185,3 +185,9 @@ If the frontend cannot communicate with the backend:
 - Check the backend API URL configuration.
 - Inspect the browser network requests.
 - Do not expose server-side secrets in client-side environment variables.
+
+
+RESERVATION_OUTBOX_ENCRYPTION_KEY_V1=<64-karakterlik-hex-anahtar>
+RESERVATION_PUBLIC_BASE_URL=http://localhost:3000
+RESERVATION_ADMIN_BASE_URL=http://localhost:3000
+RESERVATION_OUTBOX_WORKER_ENABLED=false

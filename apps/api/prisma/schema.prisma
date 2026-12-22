@@ -90,6 +90,8 @@ model Tenant {
   extraServices     ExtraService[]
   reservationExtras ReservationExtra[]
 
+  reservationOutbox ReservationOutbox[]
+
   reservations Reservation[]
   timeZone     String        @default("Europe/Istanbul")
 }
@@ -376,6 +378,8 @@ model Reservation {
   depositAmountSnapshot Decimal?        @db.Decimal(12, 2)
   currency              VehicleCurrency
 
+  reservationOutbox ReservationOutbox[]
+
   confirmedAt DateTime? @db.Timestamptz(3)
   rejectedAt  DateTime? @db.Timestamptz(3)
   cancelledAt DateTime? @db.Timestamptz(3)
@@ -422,4 +426,50 @@ model ReservationExtra {
   @@unique([tenantId, reservationId, extraServiceId])
   @@index([tenantId, reservationId])
   @@index([tenantId, extraServiceId])
+}
+
+enum ReservationOutboxEventType {
+  CREATED_CUSTOMER
+  CREATED_TENANT
+  CONFIRMED_CUSTOMER
+  REJECTED_CUSTOMER
+  CANCELLED_CUSTOMER
+}
+
+enum ReservationOutboxStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
+model ReservationOutbox {
+  id            String @id @default(cuid())
+  tenantId      String
+  reservationId String
+
+  eventType ReservationOutboxEventType
+  status    ReservationOutboxStatus    @default(PENDING)
+
+  recipientEmail   String
+  encryptedPayload String?
+
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime?
+  lockedUntil   DateTime?
+  claimId       String?   @unique
+
+  sentAt        DateTime?
+  lastErrorCode String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  reservation Reservation @relation(fields: [reservationId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  @@unique([tenantId, reservationId, eventType])
+  @@index([status, nextAttemptAt])
+  @@index([status, lockedUntil])
+  @@index([tenantId, createdAt])
 }

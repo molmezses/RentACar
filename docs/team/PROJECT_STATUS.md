@@ -128,15 +128,15 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#91](https://github.com/molmezses/RentACar/issues/91) | I2 | Tenant ExtraService CRUD ve güvenli katalog yaşam döngüsü | Done |
 | [#92](https://github.com/molmezses/RentACar/issues/92) | I3 | Public tenant context ve katalog sözleşmeleri | Done |
 | [#93](https://github.com/molmezses/RentACar/issues/93) | H2 | Availability ve PostgreSQL concurrency koruması | Done |
-| [#94](https://github.com/molmezses/RentACar/issues/94) | H3 | Decimal fiyatlandırma ve public quote API | In Progress |
-| [#95](https://github.com/molmezses/RentACar/issues/95) | H4 | Reservation outbox ve güvenilir e-posta worker | Backlog |
-| [#96](https://github.com/molmezses/RentACar/issues/96) | H5 | Hesapsız rezervasyon oluşturma, HMAC ve idempotency | Backlog |
+| [#94](https://github.com/molmezses/RentACar/issues/94) | H3 | Decimal fiyatlandırma ve public quote API | Done |
+| [#95](https://github.com/molmezses/RentACar/issues/95) | H4 | Reservation outbox ve güvenilir e-posta worker | Done |
+| [#96](https://github.com/molmezses/RentACar/issues/96) | H5 | Hesapsız rezervasyon oluşturma, HMAC ve idempotency | In Progress |
 | [#97](https://github.com/molmezses/RentACar/issues/97) | H6 | Güvenli takip kodu sorgulama API'si | Backlog |
 | [#98](https://github.com/molmezses/RentACar/issues/98) | H7 | Tenant rezervasyon liste/detay ve güvenli durum geçişleri | Backlog |
-| [#99](https://github.com/molmezses/RentACar/issues/99) | I4 | Tenant lokasyon yönetimi ekranları | In Review |
-| [#100](https://github.com/molmezses/RentACar/issues/100) | I5 | Tenant ek hizmet yönetimi ekranları | In Review |
-| [#101](https://github.com/molmezses/RentACar/issues/101) | I6 | Tenant bazlı public rezervasyon sitesi altyapısı | In Review |
-| [#102](https://github.com/molmezses/RentACar/issues/102) | I7 | Tenant rezervasyon listeleme ve filtreleme | Backlog |
+| [#99](https://github.com/molmezses/RentACar/issues/99) | I4 | Tenant lokasyon yönetimi ekranları | Done |
+| [#100](https://github.com/molmezses/RentACar/issues/100) | I5 | Tenant ek hizmet yönetimi ekranları | Done |
+| [#101](https://github.com/molmezses/RentACar/issues/101) | I6 | Tenant bazlı public rezervasyon sitesi altyapısı | Done |
+| [#102](https://github.com/molmezses/RentACar/issues/102) | I7 | Tenant rezervasyon listeleme ve filtreleme | In Progress |
 | [#103](https://github.com/molmezses/RentACar/issues/103) | H8 | Tenant rezervasyon detay ekranı | Backlog |
 | [#104](https://github.com/molmezses/RentACar/issues/104) | H9 | Tenant rezervasyon onay, ret ve iptal akışları | Backlog |
 | [#105](https://github.com/molmezses/RentACar/issues/105) | H10 | Hesapsız rezervasyon takip ekranı | Backlog |
@@ -148,5 +148,5 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 
 | Geliştirici | Aktif issue | Durum |
 | ----------- | ----------- | ----- |
-| Mustafa | H3 | Decimal fiyatlandırma ve public quote API | In Progress |
-| Eda | I6 | Tenant bazlı public rezervasyon sitesi altyapısı | In Review |
+| Mustafa | H5 | Hesapsız rezervasyon oluşturma, HMAC ve idempotency | In Progress |
+| Eda | I7 | Tenant rezervasyon listeleme ve filtreleme | In Progress |

@@ -1,8 +1,14 @@
+//Mapper amacı backendden gelen nesnenin içinden sadece ihtiyaç duyduğumuz ve izin verdiğimiz alanları seçerek yeni bir nesne oluşturmaktır
 import type {
     PublicTenant,
     PublicLocation,
     PublicExtraService,
 } from "@/types/public-catalog";
+
+import type {
+    PublicAvailableVehicle,
+    PublicAvailabilityResponse,
+} from "@/types/public-availability";
 
 export function mapPublicTenantResponse(
     value: PublicTenant,
@@ -57,4 +63,39 @@ export function mapPublicExtraServiceListResponse(
     return extraServices.map(
         (extraService) => mapPublicExtraServiceResponse(extraService)
     );
+}
+
+//Kendiisen gönderilen tek bir araç nesnesinden sadece müşteriye açık olması gereken özellikleri alır ve yeni bir araç nesnesi döndürür
+export function mapPublicAvailableVehicleResponse(
+    vehicle: PublicAvailableVehicle,
+): PublicAvailableVehicle {
+
+    return {
+        id: vehicle.id,
+        make: vehicle.make,
+        model: vehicle.model,
+        modelYear: vehicle.modelYear,
+        category: vehicle.category,
+        transmission: vehicle.transmission,
+        fuelType: vehicle.fuelType,
+        seatCount: vehicle.seatCount,
+        hasAirConditioning: vehicle.hasAirConditioning,
+    };
+}
+
+//Backendden gelen availibity responsunun tamamını alır içeriisndeki tüm araçları ve pagination bilgilerini işlyerek yeni bir response nesnesi oluşturur
+export function mapPublicAvailabilityResponse(
+    response: PublicAvailabilityResponse,  //(items,pagination)
+): PublicAvailabilityResponse {
+
+    return {
+        items: response.items.map(
+            (vehicle) => mapPublicAvailableVehicleResponse(vehicle),
+        ),
+        pagination: {
+            page: response.pagination.page,
+            limit: response.pagination.limit,
+            hasNextPage: response.pagination.hasNextPage,
+        },
+    };
 }

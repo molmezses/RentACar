@@ -17,18 +17,31 @@ import {
     isPublicTenant,
     isPublicLocationList,
     isPublicExtraServiceList,
+    isPublicAvailabilityResponse,
 } from "./response-validation";
 
 import {
     mapPublicTenantResponse,
     mapPublicLocationListResponse,
     mapPublicExtraServiceListResponse,
+    mapPublicAvailabilityResponse,
 } from "./response-mapper";
 
+import type {
+    PublicAvailabilityQuery,
+    PublicAvailabilityResponse,
+} from "@/types/public-availability";
+
+import {
+    createPublicAvailabilitySearchParams,
+} from "./availability-query";
+
+//ortak request fonksiyonumuzdan hangi backend kaynaklarına ulaşabiliyoruz
 type PublicResource =
     | "tenant"
     | "locations"
-    | "extra-services";
+    | "extra-services"
+    | "vehicles/availability";
 
 //Backende göndereceğimiz isteğin urlsini oluştururuz - istek URLsini oluşturur
 function buildPublicApiUrl(
@@ -120,14 +133,20 @@ function readRetryAfter(
 export async function requestPublicJson(
     slug: string,
     resource: PublicResource,
+    searchParams?: URLSearchParams,
 ): Promise<unknown> {
     let response: Response;
 
     try {
+        //mevcut url oluşturma
         const url = buildPublicApiUrl(
             slug,
             resource,
         );
+
+        if (searchParams !== undefined) {
+            url.search = searchParams.toString();
+        }
 
         //Backende isteği gönderiyoruz
         response = await fetch(url, {
@@ -257,4 +276,43 @@ export async function fetchPublicExtraServices(
     }
 
     return mapPublicExtraServiceListResponse(data);
+}
+
+//Doğrulanmış lokasyon ve tarih bilgilerini backende göndererek müsait araçları getirir
+//Gelen veriyi doğrular,güvenli response a dönüştürür,çağıran yere döndürür
+export async function fetchPublicAvailability(
+    slug: string,  //hangi şirketin müsait araçları sorgulanacak
+    query: PublicAvailabilityQuery,  //alış-iade lokasyonları, tarih ve sayfalama bilgilerini içerir
+): Promise<PublicAvailabilityResponse> {
+
+    //Query oluşturma- query nesnesini url parametrelerine dönüştürüyoruz
+    const searchParams =
+        createPublicAvailabilitySearchParams(query);
+
+    const data = await requestPublicJson(
+        slug,  //ilgili şirket
+        "vehicles/availability", //istek göndereceğimiz backend kaynağı
+        searchParams,  //urlye eklenecek parametreler
+    );
+
+    //Response doğrulama
+    if (!isPublicAvailabilityResponse(data)) {
+        throw new PublicApiError(
+            502,
+            "INTERNAL_ERROR",
+        );
+    }
+
+    //Pagination tutarlılığı
+    if (
+        data.pagination.page !== (query.page ?? 1) ||
+        data.pagination.limit !== (query.limit ?? 20)
+    ) {
+        throw new PublicApiError(
+            502,
+            "INTERNAL_ERROR",
+        );
+    }
+
+    return mapPublicAvailabilityResponse(data);
 }

@@ -12,6 +12,7 @@ import {
     fetchPublicLocations,
     fetchPublicExtraServices,
     requestPublicJson,
+    fetchPublicAvailability,
 } from "./public-api";
 
 vi.mock("server-only", () => ({}));
@@ -375,6 +376,188 @@ describe("Public extra service API", () => {
             fetchPublicExtraServices("atlas"),
         ).rejects.toMatchObject({
             status: 502,
+        });
+    });
+});
+
+const availabilityQuery = {
+    pickupLocationId: "location-1",
+    returnLocationId: "location-2",
+    pickupAt: "2026-12-25T10:00:00+03:00",
+    returnAt: "2026-12-27T10:00:00+03:00",
+    page: 1,
+    limit: 20,
+};
+
+const availableVehicle = {
+    id: "vehicle-1",
+    make: "Renault",
+    model: "Clio",
+    modelYear: 2025,
+    category: "ECONOMY",
+    transmission: "AUTOMATIC",
+    fuelType: "PETROL",
+    seatCount: 5,
+    hasAirConditioning: true,
+};
+
+const availabilityResponse = {
+    items: [availableVehicle],
+    pagination: {
+        page: 1,
+        limit: 20,
+        hasNextPage: false,
+    },
+};
+
+describe("Public availability API", () => {
+
+    it("doğru endpoint ve query ile istek gönderir", async () => {
+        fetchMock.mockResolvedValue(
+            Response.json(availabilityResponse),
+        );
+
+        const result = await fetchPublicAvailability(
+            "atlas",
+            availabilityQuery,
+        );
+
+        const expectedUrl = new URL(
+            "http://localhost:3001/public/atlas/vehicles/availability",
+        );
+
+        expectedUrl.search = new URLSearchParams({
+            pickupLocationId: "location-1",
+            returnLocationId: "location-2",
+            pickupAt: "2026-12-25T10:00:00+03:00",
+            returnAt: "2026-12-27T10:00:00+03:00",
+            page: "1",
+            limit: "20",
+        }).toString();
+
+        expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+            expectedUrl,
+            {
+                method: "GET",
+                headers: {
+                    Accept: "application/json",
+                },
+                cache: "no-store",
+                redirect: "error",
+                signal: expect.any(AbortSignal),
+            },
+        );
+
+        expect(result).toEqual(availabilityResponse);
+    });
+
+    it("geçersiz slug için backend isteği göndermez", async () => {
+        await expect(
+            fetchPublicAvailability("../admin", availabilityQuery),
+        ).rejects.toMatchObject({ status: 404 });
+
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("boş araç listesini kabul eder", async () => {
+        const emptyResponse = {
+            ...availabilityResponse,
+            items: [],
+        };
+
+        fetchMock.mockResolvedValue(
+            Response.json(emptyResponse),
+        );
+
+        expect(
+            await fetchPublicAvailability("atlas", availabilityQuery),
+        ).toEqual(emptyResponse);
+    });
+
+    it("fazladan hassas araç alanlarını temizler", async () => {
+        fetchMock.mockResolvedValue(
+            Response.json({
+                ...availabilityResponse,
+                items: [
+                    {
+                        ...availableVehicle,
+                        plate: "34 ABC 123",
+                        notes: "Internal information",
+                    },
+                ],
+            }),
+        );
+
+        expect(
+            await fetchPublicAvailability("atlas", availabilityQuery),
+        ).toEqual(availabilityResponse);
+    });
+
+    it("geçersiz availability response reddedilir", async () => {
+        fetchMock.mockResolvedValue(
+            Response.json({
+                items: [{}],
+                pagination: availabilityResponse.pagination,
+            }),
+        );
+
+        await expect(
+            fetchPublicAvailability("atlas", availabilityQuery),
+        ).rejects.toMatchObject({
+            status: 502,
+            code: "INTERNAL_ERROR",
+        });
+    });
+
+    it("istenen sayfadan farklı response sayfasını reddeder", async () => {
+        fetchMock.mockResolvedValue(
+            Response.json({
+                ...availabilityResponse,
+                pagination: {
+                    ...availabilityResponse.pagination,
+                    page: 2,
+                },
+            }),
+        );
+
+        await expect(
+            fetchPublicAvailability("atlas", availabilityQuery),
+        ).rejects.toMatchObject({ status: 502 });
+    });
+
+    it("istenen limitten farklı response limitini reddeder", async () => {
+        fetchMock.mockResolvedValue(
+            Response.json({
+                ...availabilityResponse,
+                pagination: {
+                    ...availabilityResponse.pagination,
+                    limit: 10,
+                },
+            }),
+        );
+
+        await expect(
+            fetchPublicAvailability("atlas", availabilityQuery),
+        ).rejects.toMatchObject({ status: 502 });
+    });
+
+    it("429 ve Retry-After bilgisini korur", async () => {
+        fetchMock.mockResolvedValue(
+            Response.json(
+                { error: { code: "RATE_LIMITED" } },
+                {
+                    status: 429,
+                    headers: { "Retry-After": "30" },
+                },
+            ),
+        );
+
+        await expect(
+            fetchPublicAvailability("atlas", availabilityQuery),
+        ).rejects.toMatchObject({
+            status: 429,
+            code: "RATE_LIMITED",
+            retryAfter: "30",
         });
     });
 });

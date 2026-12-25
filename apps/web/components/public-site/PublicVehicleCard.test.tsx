@@ -35,9 +35,32 @@ const vehicle: PublicAvailableVehicle = {
     fuelType: "PETROL",
     seatCount: 5,
     hasAirConditioning: true,
+    dailyPrice: "1500.00",
+    currency: "TRY",
 };
 
 describe("PublicVehicleCard", () => {
+
+    it.each([
+        ["TRY", "1500.00", "₺1.500,00"],
+        ["EUR", "50.50", "€50,50"],
+        ["USD", "99.99", "$99,99"],
+    ] as const)(
+        "%s günlük fiyatını Türkçe biçimde gösterir",
+        (currency, dailyPrice, expectedLabel) => {
+            render(
+                <PublicVehicleCard
+                    vehicle={{ ...vehicle, dailyPrice, currency }}
+                    isSelected={false}
+                    onSelect={vi.fn()}
+                />,
+            );
+
+            expect(screen.getByText("Günlük fiyat")).toBeTruthy();
+            expect(screen.getByText(expectedLabel)).toBeTruthy();
+        },
+    );
+
     it("aracın müşteriye açık özelliklerini gösterir", () => {
         render(
             <PublicVehicleCard

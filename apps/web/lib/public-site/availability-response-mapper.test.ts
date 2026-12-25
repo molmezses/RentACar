@@ -20,6 +20,8 @@ const vehicle: PublicAvailableVehicle = {
     fuelType: "PETROL",
     seatCount: 5,
     hasAirConditioning: true,
+    dailyPrice: "1500.00",
+    currency: "TRY",
 };
 
 const response: PublicAvailabilityResponse = {
@@ -32,6 +34,17 @@ const response: PublicAvailabilityResponse = {
 };
 
 describe("mapPublicAvailableVehicleResponse", () => {
+
+    it("günlük fiyatı ve para birimini değiştirmeden korur", () => {
+        const result = mapPublicAvailableVehicleResponse({
+            ...vehicle,
+            dailyPrice: "50.50",
+            currency: "EUR",
+        });
+
+        expect(result.dailyPrice).toBe("50.50");
+        expect(result.currency).toBe("EUR");
+    });
 
     it("müşteriye açık araç alanlarını korur", () => {
         expect(

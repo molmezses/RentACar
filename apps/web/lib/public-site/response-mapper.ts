@@ -80,6 +80,8 @@ export function mapPublicAvailableVehicleResponse(
         fuelType: vehicle.fuelType,
         seatCount: vehicle.seatCount,
         hasAirConditioning: vehicle.hasAirConditioning,
+        dailyPrice: vehicle.dailyPrice,
+        currency: vehicle.currency,
     };
 }
 

@@ -30,6 +30,8 @@ Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](.
 | H/I başlangıç | G6–G9 tamamlanıp main'e merge ve regresyon doğrulanmadan yeni görev uygulamasına başlanmaz. | Bekliyor |
 | Müşteri/araç veri yaşam döngüsü | Ayrı Customer yönetimi ve Vehicle fiziksel silme/kişisel veri anonimleştirme sonraki seriye; canlı satış öncesi saklama, mevzuat ve güvenlik kapıları değerlendirilecek. | Açık |
 | Tenant oturum senkronizasyonu | G9 (#71) manuel QA sırasında aynı tarayıcının farklı sekmelerinde hesap değiştirildiğinde önceki şirkete ait UI bilgilerinin ekranda kaldığı gözlemlendi. Cookie paylaşımı beklenen davranıştır ancak eski UI state'i temizlenmeli ve sekmeler arasında oturum değişiklikleri senkronize edilmelidir. BroadcastChannel ve alternatif yöntemler değerlendirilecek. Ayrı issue açılacak. | Açık |
+| Public availability fiyatı | dailyPrice iki ondalık basamaklı Decimal string, currency VehicleCurrency enum olarak döndürülür. Nihai fiyatlandırma I9 kapsamında H3 quote API üzerinden yapılır. | Kararlaştırıldı |
+| Public rezervasyon timezone | @js-temporal/polyfill kullanılır. Lokasyon timezone bilgisi önceliklidir; DST gap ve fold değerleri reddedilir. Backend ISO 8601 offset sözleşmesi korunur. | Kararlaştırıldı |
 
 ### 6–7 Aralık 2026 — White-label domain/slug kararı ve sonraki seri planlama notu
 
@@ -140,7 +142,7 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#103](https://github.com/molmezses/RentACar/issues/103) | H8 | Tenant rezervasyon detay ekranı | Backlog |
 | [#104](https://github.com/molmezses/RentACar/issues/104) | H9 | Tenant rezervasyon onay, ret ve iptal akışları | Backlog |
 | [#105](https://github.com/molmezses/RentACar/issues/105) | H10 | Hesapsız rezervasyon takip ekranı | Backlog |
-| [#106](https://github.com/molmezses/RentACar/issues/106) | I8 | Lokasyon, tarih ve müsait araç seçimi | Backlog |
+| [#106](https://github.com/molmezses/RentACar/issues/106) | I8 | Lokasyon, tarih ve müsait araç seçimi | Done |
 | [#107](https://github.com/molmezses/RentACar/issues/107) | I9 | Ek hizmetler, müşteri formu ve fiyat teklifi | Backlog |
 | [#108](https://github.com/molmezses/RentACar/issues/108) | I10 | Hesapsız rezervasyon gönderimi, başarı ve uçtan uca regresyon | Backlog |
 
@@ -148,5 +150,5 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 
 | Geliştirici | Aktif issue | Durum |
 | ----------- | ----------- | ----- |
-| Mustafa | H5 | Hesapsız rezervasyon oluşturma, HMAC ve idempotency | In Progress |
-| Eda | I7 | Tenant rezervasyon listeleme ve filtreleme | In Progress |
+| Mustafa | H5 — Hesapsız rezervasyon oluşturma, HMAC ve idempotency | In Progress |
+| Eda | I8 — Lokasyon, tarih ve müsait araç seçimi | Done |

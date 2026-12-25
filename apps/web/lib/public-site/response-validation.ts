@@ -29,6 +29,7 @@ import type {
     VehicleCategory,
     Transmission,
     FuelType,
+    VehicleCurrency,
 } from "@/types/vehicle";
 
 import type {
@@ -198,6 +199,13 @@ const PUBLIC_VEHICLE_FUEL_TYPES: readonly FuelType[] = [
     "OTHER",
 ];
 
+//Public araç fiyatlarında kabul edilen para birimleri
+const PUBLIC_VEHICLE_CURRENCIES: readonly VehicleCurrency[] = [
+    "TRY",
+    "USD",
+    "EUR",
+];
+
 //Kendine gönderilen veri gerçek bir PublicAvailableVehicle nesnesi mi bunu kontrol eder
 export function isPublicAvailableVehicle(
     value: unknown,
@@ -240,6 +248,14 @@ export function isPublicAvailableVehicle(
         typeof value.seatCount === "number" &&
         Number.isSafeInteger(value.seatCount) &&
         value.seatCount > 0 &&
+
+        //Günlük fiyat Decimal string biçiminde olmalı
+        typeof value.dailyPrice === "string" &&
+        PUBLIC_PRICE_PATTERN.test(value.dailyPrice) &&
+
+        PUBLIC_VEHICLE_CURRENCIES.some(
+            (currency) => currency === value.currency,
+        ) &&
 
         //Klima var-yok-bilinmiyor
         (

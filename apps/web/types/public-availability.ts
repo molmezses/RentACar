@@ -2,6 +2,8 @@ import type {
     VehicleCategory,
     Transmission,
     FuelType,
+    DecimalString,
+    VehicleCurrency,
 } from "@/types/vehicle";
 
 //Backende göndereceğimiz sorgu parametreleri
@@ -25,6 +27,8 @@ export type PublicAvailableVehicle = {
     fuelType: FuelType;
     seatCount: number;
     hasAirConditioning: boolean | null;
+    dailyPrice: DecimalString;
+    currency: VehicleCurrency;
 };
 
 export type PublicAvailabilityPagination = {

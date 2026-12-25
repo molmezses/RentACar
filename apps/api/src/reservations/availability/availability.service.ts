@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, ConflictException} from '@nestjs/common';
+import { BadRequestException, Injectable, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   FleetStatus,
@@ -13,7 +13,7 @@ const MAX_AVAILABILITY_DURATION_DAYS = 90;
 
 @Injectable()
 export class AvailabilityService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   private validateDateRange(pickupAt: Date, returnAt: Date): void {
     if (
@@ -59,6 +59,8 @@ export class AvailabilityService {
         fuelType: true,
         seatCount: true,
         hasAirConditioning: true,
+        dailyPrice: true,
+        currency: true,
       },
 
       where: {
@@ -82,7 +84,21 @@ export class AvailabilityService {
     const hasNextPage = vehicles.length > pagination.limit;
 
     return {
-      items: vehicles.slice(0, pagination.limit),
+      items: vehicles
+        .slice(0, pagination.limit)
+        .map((vehicle) => ({
+          id: vehicle.id,
+          make: vehicle.make,
+          model: vehicle.model,
+          modelYear: vehicle.modelYear,
+          category: vehicle.category,
+          transmission: vehicle.transmission,
+          fuelType: vehicle.fuelType,
+          seatCount: vehicle.seatCount,
+          hasAirConditioning: vehicle.hasAirConditioning,
+          dailyPrice: vehicle.dailyPrice.toFixed(2),
+          currency: vehicle.currency,
+        })),
       pagination: {
         page: pagination.page,
         limit: pagination.limit,
@@ -220,24 +236,24 @@ export class AvailabilityService {
     vehicleId: string,
     pickupAt: Date,
     returnAt: Date
-  ):Promise<void>{
-    
-    this.validateDateRange(pickupAt,returnAt);
+  ): Promise<void> {
+
+    this.validateDateRange(pickupAt, returnAt);
 
     const vehicle = await this.prisma.vehicle.findFirst({
-      where:{
+      where: {
         id: vehicleId,
         tenantId,
         fleetStatus: FleetStatus.ACTIVE,
         reservations: {
-          none:{
+          none: {
             status: ReservationStatus.CONFIRMED,
-            pickupAt: { lt: returnAt},
-            returnAt: { gt: pickupAt},
+            pickupAt: { lt: returnAt },
+            returnAt: { gt: pickupAt },
           },
         },
       },
-      select:{
+      select: {
         id: true,
       }
     });

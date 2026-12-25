@@ -20,9 +20,28 @@ const vehicle: PublicAvailableVehicle = {
     fuelType: "PETROL",
     seatCount: 5,
     hasAirConditioning: true,
+    dailyPrice: "1500.00",
+    currency: "TRY",
 };
 
 describe("isPublicAvailableVehicle", () => {
+
+    it.each([
+        ["0.00", "TRY"],
+        ["9999999999.99", "EUR"],
+        ["50.50", "USD"],
+    ] as const)(
+        "geçerli günlük fiyat ve para birimini kabul eder: %s %s",
+        (dailyPrice, currency) => {
+            expect(
+                isPublicAvailableVehicle({
+                    ...vehicle,
+                    dailyPrice,
+                    currency,
+                }),
+            ).toBe(true);
+        },
+    );
 
     it("geçerli araç nesnesini kabul eder", () => {
         expect(isPublicAvailableVehicle(vehicle)).toBe(true);
@@ -67,6 +86,21 @@ describe("isPublicAvailableVehicle", () => {
         ["seatCount", 2.5],
         ["hasAirConditioning", "true"],
         ["hasAirConditioning", undefined],
+        ["dailyPrice", undefined],
+        ["dailyPrice", null],
+        ["dailyPrice", 1500],
+        ["dailyPrice", "1500"],
+        ["dailyPrice", "1500.0"],
+        ["dailyPrice", "1500.000"],
+        ["dailyPrice", "-50.00"],
+        ["dailyPrice", "01.00"],
+        ["dailyPrice", "10000000000.00"],
+        ["dailyPrice", "1e3"],
+        ["dailyPrice", " 1500.00"],
+        ["currency", undefined],
+        ["currency", null],
+        ["currency", "GBP"],
+        ["currency", "try"],
     ])("geçersiz %s alanını reddeder", (field, value) => {
 
         expect(
@@ -144,6 +178,15 @@ describe("isPublicAvailabilityPagination", () => {
 });
 
 describe("isPublicAvailabilityResponse", () => {
+
+    it("geçersiz günlük fiyat içeren response nesnesini reddeder", () => {
+        expect(
+            isPublicAvailabilityResponse({
+                items: [vehicle, { ...vehicle, dailyPrice: 1500 }],
+                pagination,
+            }),
+        ).toBe(false);
+    });
 
     it("geçerli availability response kabul eder", () => {
         expect(

@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   FleetStatus,
+  Prisma,
   ReservationStatus,
+  VehicleCurrency,
 } from '../../../generated/prisma/client.js';
 
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -39,7 +41,29 @@ describe('AvailabilityService', () => {
     fuelType: true,
     seatCount: true,
     hasAirConditioning: true,
+    dailyPrice: true,
+    currency: true,
   };
+
+  function createSelectedVehicle(
+    id: string,
+    dailyPrice = '1500.00',
+    currency: VehicleCurrency = VehicleCurrency.TRY,
+  ) {
+    return {
+      id,
+      make: 'Renault',
+      model: 'Clio',
+      modelYear: 2024,
+      category: 'ECONOMY',
+      transmission: 'AUTOMATIC',
+      fuelType: 'PETROL',
+      seatCount: 5,
+      hasAirConditioning: true,
+      dailyPrice: new Prisma.Decimal(dailyPrice),
+      currency,
+    };
+  }
 
   function mockValidLocations() {
     findFirst.mockImplementation(
@@ -229,7 +253,7 @@ describe('AvailabilityService', () => {
   });
 
   it('returns paginated vehicles after validating locations', async () => {
-    const vehicles = [{ id: 'vehicle-1', fleetStatus: FleetStatus.ACTIVE }];
+    const vehicles = [createSelectedVehicle('vehicle-1')];
 
     mockValidLocations();
     findMany.mockResolvedValue(vehicles);
@@ -243,7 +267,10 @@ describe('AvailabilityService', () => {
     );
 
     expect(result).toEqual({
-      items: vehicles,
+      items: vehicles.map((vehicle) => ({
+        ...vehicle,
+        dailyPrice: '1500.00',
+      })),
       pagination: expectedPagination,
     });
 
@@ -409,9 +436,9 @@ describe('AvailabilityService', () => {
   });
 
   it('returns hasNextPage true when an extra vehicle exists', async () => {
-    const vehicles = Array.from({ length: 21 }, (_, index) => ({
-      id: `vehicle-${String(index + 1).padStart(2, '0')}`,
-    }));
+    const vehicles = Array.from({ length: 21 }, (_, index) =>
+      createSelectedVehicle(`vehicle-${String(index + 1).padStart(2, '0')}`),
+    );
 
     findMany.mockResolvedValue(vehicles);
 
@@ -442,9 +469,9 @@ describe('AvailabilityService', () => {
 
   it('returns the last page without a next page', async () => {
     const vehicles = [
-      { id: 'vehicle-21' },
-      { id: 'vehicle-22' },
-      { id: 'vehicle-23' },
+      createSelectedVehicle('vehicle-21'),
+      createSelectedVehicle('vehicle-22'),
+      createSelectedVehicle('vehicle-23'),
     ];
 
     findMany.mockResolvedValue(vehicles);
@@ -457,7 +484,12 @@ describe('AvailabilityService', () => {
       20,
     );
 
-    expect(result.items).toEqual(vehicles);
+    expect(result.items).toEqual(
+      vehicles.map((vehicle) => ({
+        ...vehicle,
+        dailyPrice: '1500.00',
+      })),
+    );
 
     expect(result.pagination).toEqual({
       page: 2,
@@ -484,7 +516,7 @@ describe('AvailabilityService', () => {
   it('passes pagination through the location-aware method', async () => {
     mockValidLocations();
 
-    const vehicles = [{ id: 'vehicle-11' }];
+    const vehicles = [createSelectedVehicle('vehicle-11')];
     findMany.mockResolvedValue(vehicles);
 
     const result = await service.findAvailableVehiclesForLocations(
@@ -498,7 +530,10 @@ describe('AvailabilityService', () => {
     );
 
     expect(result).toEqual({
-      items: vehicles,
+      items: vehicles.map((vehicle) => ({
+        ...vehicle,
+        dailyPrice: '1500.00',
+      })),
       pagination: {
         page: 2,
         limit: 10,
@@ -535,7 +570,6 @@ describe('AvailabilityService', () => {
       'notes',
       'plate',
       'odometerKm',
-      'dailyPrice',
       'depositAmount',
       'deactivatedAt',
       'createdAt',
@@ -543,6 +577,55 @@ describe('AvailabilityService', () => {
     ]) {
       expect(selectedFields).not.toContain(privateField);
     }
+  });
+
+  it.each([
+    ['1500', VehicleCurrency.TRY, '1500.00'],
+    ['50.5', VehicleCurrency.EUR, '50.50'],
+    ['99.99', VehicleCurrency.USD, '99.99'],
+  ] as const)(
+    'returns dailyPrice %s as a decimal string with currency %s',
+    async (dailyPrice, currency, expectedPrice) => {
+      const vehicle = createSelectedVehicle('vehicle-1', dailyPrice, currency);
+      findMany.mockResolvedValue([vehicle]);
+
+      const result = await service.findAvailableVehicles(
+        tenantId,
+        pickupAt,
+        returnAt,
+      );
+
+      expect(result.items).toEqual([
+        { ...vehicle, dailyPrice: expectedPrice },
+      ]);
+      expect(result.items[0]?.currency).toBe(currency);
+      expect(typeof result.items[0]?.dailyPrice).toBe('string');
+    },
+  );
+
+  it('returns only allowed public fields including daily price and currency', async () => {
+    const vehicle = createSelectedVehicle('vehicle-1');
+    findMany.mockResolvedValue([
+      {
+        ...vehicle,
+        tenantId: 'private-tenant',
+        plate: '38 ABC 123',
+        vin: 'private-vin',
+        internalCode: 'private-code',
+        notes: 'Private notes',
+        depositAmount: new Prisma.Decimal('500.00'),
+      },
+    ]);
+
+    const result = await service.findAvailableVehicles(
+      tenantId,
+      pickupAt,
+      returnAt,
+    );
+
+    expect(result.items).toEqual([
+      { ...vehicle, dailyPrice: '1500.00' },
+    ]);
   });
 
   it('rejects invalid limit before querying locations or vehicles', async () => {
@@ -719,5 +802,5 @@ describe('AvailabilityService', () => {
 
     expect(findVehicleFirst).not.toHaveBeenCalled();
   });
-  
+
 });

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { VehicleCurrency } from '../../../generated/prisma/client.js';
 
 import { PublicTenantResolverService } from '../../public-tenant/public-tenant-resolver.service.js';
 import { PublicTenantRateLimitService } from '../../public-tenant/rate-limit/public-tenant-rate-limit.service.js';
@@ -94,6 +95,9 @@ export class PublicAvailabilityController {
               'transmission',
               'fuelType',
               'seatCount',
+              'hasAirConditioning',
+              'dailyPrice',
+              'currency',
             ],
             properties: {
               id: { type: 'string' },
@@ -107,6 +111,17 @@ export class PublicAvailabilityController {
               hasAirConditioning: {
                 type: 'boolean',
                 nullable: true,
+              },
+              dailyPrice: {
+                type: 'string',
+                pattern: '^(?:0|[1-9]\\d{0,9})\\.\\d{2}$',
+                example: '1500.00',
+                description: 'Daily unit price, not a reservation quote or total.',
+              },
+              currency: {
+                type: 'string',
+                enum: Object.values(VehicleCurrency),
+                example: 'TRY',
               },
             },
           },

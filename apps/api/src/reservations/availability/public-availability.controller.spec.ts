@@ -20,6 +20,20 @@ describe("PublicAvailabilityController", () => {
   const pickupAt = "2027-01-10T13:00:00+03:00";
   const returnAt = "2027-01-15T13:00:00+03:00";
 
+  const pricedVehicle = {
+    id: "vehicle-1",
+    make: "Renault",
+    model: "Clio",
+    modelYear: 2024,
+    category: "ECONOMY",
+    transmission: "AUTOMATIC",
+    fuelType: "PETROL",
+    seatCount: 5,
+    hasAirConditioning: true,
+    dailyPrice: "1500.00",
+    currency: "TRY",
+  };
+
   beforeEach(() => {
     vi.resetAllMocks();
 
@@ -79,6 +93,37 @@ describe("PublicAvailabilityController", () => {
       1,
       20,
     );
+  });
+
+  it("preserves the public daily price and currency in its response", async () => {
+    resolveBySlug.mockResolvedValue({
+      tenantId: "tenant-a",
+      slug: "mustafa-rent",
+      name: "Mustafa Rent",
+      timeZone: "Europe/Istanbul",
+    });
+
+    const expectedResponse = {
+      items: [pricedVehicle],
+      pagination: {
+        page: 1,
+        limit: 20,
+        hasNextPage: false,
+      },
+    };
+    findAvailableVehiclesFromInputs.mockResolvedValue(expectedResponse);
+
+    const response = await controller.findAvailableVehicles(
+      "mustafa-rent",
+      pickupLocationId,
+      returnLocationId,
+      pickupAt,
+      returnAt,
+    );
+
+    expect(response).toEqual(expectedResponse);
+    expect(response.items[0]?.dailyPrice).toBe("1500.00");
+    expect(response.items[0]?.currency).toBe("TRY");
   });
 
   it("keeps different tenants isolated", async () => {

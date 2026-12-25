@@ -95,6 +95,8 @@ const response: PublicAvailabilityResponse = {
             fuelType: "PETROL",
             seatCount: 5,
             hasAirConditioning: true,
+            dailyPrice: "1500.00",
+            currency: "TRY",
         },
     ],
     pagination: {

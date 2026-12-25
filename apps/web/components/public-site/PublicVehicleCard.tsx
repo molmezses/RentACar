@@ -60,6 +60,14 @@ export default function PublicVehicleCard({
     const vehicleName =
         `${vehicle.make} ${vehicle.model}`;
 
+    //Fiyat yalnızca gösterim için yerelleştirilir; toplam bedel hesaplanmaz.
+    const dailyPriceLabel = new Intl.NumberFormat("tr-TR", {
+        style: "currency",
+        currency: vehicle.currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(Number(vehicle.dailyPrice));
+
     return (
         <article
             className={`flex h-full flex-col overflow-hidden
@@ -133,6 +141,16 @@ export default function PublicVehicleCard({
                 </dl>
 
                 <div className="mt-auto space-y-2">
+                    <div className="border-t border-slate-200 pt-4">
+                        <p className="text-sm text-slate-600">
+                            Günlük fiyat
+                        </p>
+
+                        <p className="text-xl font-bold text-emerald-800">
+                            {dailyPriceLabel}
+                        </p>
+                    </div>
+
                     {isSelected && (
                         <p className="text-sm font-medium text-emerald-700">
                             Seçili araç

@@ -23,6 +23,8 @@ const vehicle = {
     fuelType: "PETROL",
     seatCount: 5,
     hasAirConditioning: true,
+    dailyPrice: "1500.00",
+    currency: "TRY",
 };
 
 const availabilityResponse = {
@@ -86,6 +88,26 @@ afterEach(() => {
 });
 
 describe("Public availability route", () => {
+
+    it.each([
+        { dailyPrice: 1500 },
+        { currency: "GBP" },
+        { dailyPrice: undefined },
+    ])("geçersiz fiyat bilgisinde 502 döndürür: %o", async (patch) => {
+        fetchMock.mockResolvedValue(
+            Response.json({
+                ...availabilityResponse,
+                items: [{ ...vehicle, ...patch }],
+            }),
+        );
+
+        const response = await GET(createRequest(), createContext());
+
+        expect(response.status).toBe(502);
+        expect(await response.json()).toMatchObject({
+            error: { code: "INTERNAL_ERROR" },
+        });
+    });
 
     it("geçerli istekte 200 ve güvenli response döndürür", async () => {
         fetchMock.mockResolvedValue(

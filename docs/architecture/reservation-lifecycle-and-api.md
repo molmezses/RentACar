@@ -682,24 +682,64 @@ Alternatif olarak aynı araç için serialize edilmiş transaction/lock strateji
 
 ### 8.7. Müsaitlik sorgulama API'si
 
-Önerilen endpoint:
+H2 ve I8 kapsamında uygulanan endpoint:
 
-`GET /public/vehicles/availability`
+`GET /public/:slug/vehicles/availability`
 
 Parametreler:
 
-- `pickupAt`
-- `returnAt`
-- `pickupLocationId`
-- `returnLocationId`
+- `pickupAt`: UTC offset içeren ISO 8601 tarih ve saat.
+- `returnAt`: UTC offset içeren ISO 8601 tarih ve saat.
+- `pickupLocationId`: Alış lokasyonu.
+- `returnLocationId`: İade lokasyonu.
+- `page`: Sayfa numarası (varsayılan 1).
+- `limit`: Sayfa başına araç sayısı (varsayılan 20, maksimum 50).
+
+Örnek HTTP 200 response:
+
+```json
+{
+  "items": [
+    {
+      "id": "vehicle-id",
+      "make": "Renault",
+      "model": "Clio",
+      "modelYear": 2024,
+      "category": "ECONOMY",
+      "transmission": "AUTOMATIC",
+      "fuelType": "PETROL",
+      "seatCount": 5,
+      "hasAirConditioning": true,
+      "dailyPrice": "1500.00",
+      "currency": "TRY"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "hasNextPage": false
+  }
+}
+```
+
+Kurallar:
+
+- Tenant, public slug üzerinden backend tarafından belirlenir.
+- Public response yalnızca izin verilen araç alanlarını içerir.
+- Maksimum kiralama süresi 90 gündür.
+- Maksimum pagination offset değeri 1000'dir.
+- `dailyPrice` günlük birim fiyatı ifade eder ve iki ondalık
+  basamak içeren Decimal string olarak döndürülür.
+- `currency`, VehicleCurrency enum değeridir: TRY, USD veya EUR.
+- Günlük fiyat, toplam kiralama bedeli değildir.
+- Nihai fiyat, ek hizmetler ve depozito H3 quote sözleşmesi
+  üzerinden hesaplanır. Frontend nihai fiyatı kendisi hesaplamaz.
 
 Bu endpoint yalnızca o anda hesaplanan uygunluk bilgisini verir.
 
 Aracın listelenmesi, sonradan kesin onay garantisi değildir.
 
 Tenant onayı sırasında müsaitlik tekrar doğrulanır.
-
----
 
 ## 9. Location Yönetim API'leri
 

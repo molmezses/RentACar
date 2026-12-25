@@ -73,8 +73,8 @@ describe("H2 - Public Availability PostgreSQL E2E", () => {
         fuelType: "PETROL",
         seatCount: 5,
         odometerKm: 10000,
-        dailyPrice: "1500.00",
-        currency: "TRY",
+        dailyPrice: label === "mustafa" ? "1500.00" : "89.50",
+        currency: label === "mustafa" ? "TRY" : "EUR",
         fleetStatus: "ACTIVE",
       },
     });
@@ -171,6 +171,22 @@ describe("H2 - Public Availability PostgreSQL E2E", () => {
 
     expect(ids).toContain(vehicleAId);
     expect(ids).not.toContain(vehicleBId);
+
+    expect(response.body.items).toEqual([
+      {
+        id: vehicleAId,
+        make: "Toyota",
+        model: "Corolla",
+        modelYear: 2024,
+        category: "SEDAN",
+        transmission: "AUTOMATIC",
+        fuelType: "PETROL",
+        seatCount: 5,
+        hasAirConditioning: null,
+        dailyPrice: "1500.00",
+        currency: "TRY",
+      },
+    ]);
   });
 
   it("returns only Eda tenant vehicles", async () => {
@@ -184,6 +200,22 @@ describe("H2 - Public Availability PostgreSQL E2E", () => {
 
     expect(ids).toContain(vehicleBId);
     expect(ids).not.toContain(vehicleAId);
+
+    expect(response.body.items).toEqual([
+      {
+        id: vehicleBId,
+        make: "Toyota",
+        model: "Corolla",
+        modelYear: 2024,
+        category: "SEDAN",
+        transmission: "AUTOMATIC",
+        fuelType: "PETROL",
+        seatCount: 5,
+        hasAirConditioning: null,
+        dailyPrice: "89.50",
+        currency: "EUR",
+      },
+    ]);
   });
 
   it("rejects another tenant's location", async () => {

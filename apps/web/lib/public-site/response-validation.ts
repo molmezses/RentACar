@@ -25,6 +25,19 @@ import {
     isValidExtraServiceId,
 } from "@/lib/extra-services/id-validation";
 
+import type {
+    VehicleCategory,
+    Transmission,
+    FuelType,
+    VehicleCurrency,
+} from "@/types/vehicle";
+
+import type {
+    PublicAvailableVehicle,
+    PublicAvailabilityPagination,
+    PublicAvailabilityResponse,
+} from "@/types/public-availability";
+
 // Gelen verinin geçerli bir nesne olup olmadığını kontrol eder
 function isRecord(
     value: unknown,
@@ -157,4 +170,171 @@ export function isPublicExtraServiceList(
         Array.isArray(value) &&
         value.every(isPublicExtraService)
     );
+}
+
+//Kabul edilen araç türleri
+const PUBLIC_VEHICLE_CATEGORIES: readonly VehicleCategory[] = [
+    "ECONOMY",
+    "COMPACT",
+    "SEDAN",
+    "SUV",
+    "LUXURY",
+    "VAN",
+    "OTHER",
+];
+
+//Kabul edilen vites türleri
+const PUBLIC_VEHICLE_TRANSMISSIONS: readonly Transmission[] = [
+    "MANUAL",
+    "AUTOMATIC",
+];
+
+//Kabul edilen yakıt türleri
+const PUBLIC_VEHICLE_FUEL_TYPES: readonly FuelType[] = [
+    "PETROL",
+    "DIESEL",
+    "HYBRID",
+    "ELECTRIC",
+    "LPG",
+    "OTHER",
+];
+
+//Public araç fiyatlarında kabul edilen para birimleri
+const PUBLIC_VEHICLE_CURRENCIES: readonly VehicleCurrency[] = [
+    "TRY",
+    "USD",
+    "EUR",
+];
+
+//Kendine gönderilen veri gerçek bir PublicAvailableVehicle nesnesi mi bunu kontrol eder
+export function isPublicAvailableVehicle(
+    value: unknown,
+): value is PublicAvailableVehicle {
+
+    //Gelen değerin null olmayan ve dizi olmayan bir nesne olup olmadığını kontrol eder
+    if (!isRecord(value)) {
+        return false;
+    }
+
+    return (
+        typeof value.id === "string" &&
+        value.id.trim().length > 0 &&
+
+        typeof value.make === "string" &&
+        value.make.trim().length > 0 &&
+
+        typeof value.model === "string" &&
+        value.model.trim().length > 0 &&
+
+        typeof value.modelYear === "number" &&
+        Number.isSafeInteger(value.modelYear) &&  //güvenli şekilde temsil edilebilen bir sayı mı
+        value.modelYear > 0 &&
+
+        //Gelen araç kategorisi kabul ettiğimiz değerlerden biri mi
+        PUBLIC_VEHICLE_CATEGORIES.some(
+            (category) => category === value.category,
+        ) &&
+
+        //Gelen vites türleri kabul ettiğimiz değerlerden biri mi
+        PUBLIC_VEHICLE_TRANSMISSIONS.some(
+            (transmission) => transmission === value.transmission,
+        ) &&
+
+        //Gelen yakıt türleri kabul ettiğimiz değerlerden biri mi
+        PUBLIC_VEHICLE_FUEL_TYPES.some(
+            (fuelType) => fuelType === value.fuelType,
+        ) &&
+
+        typeof value.seatCount === "number" &&
+        Number.isSafeInteger(value.seatCount) &&
+        value.seatCount > 0 &&
+
+        //Günlük fiyat Decimal string biçiminde olmalı
+        typeof value.dailyPrice === "string" &&
+        PUBLIC_PRICE_PATTERN.test(value.dailyPrice) &&
+
+        PUBLIC_VEHICLE_CURRENCIES.some(
+            (currency) => currency === value.currency,
+        ) &&
+
+        //Klima var-yok-bilinmiyor
+        (
+            value.hasAirConditioning === null ||
+            typeof value.hasAirConditioning === "boolean"
+        )
+    );
+}
+
+const MAX_AVAILABILITY_LIMIT = 50;
+const MAX_AVAILABILITY_OFFSET = 1000;
+
+//Fonksiyonun kendisine gönderilen pagination nesnesi backend sözleşmesine uygun mu
+export function isPublicAvailabilityPagination(
+    value: unknown,
+): value is PublicAvailabilityPagination {
+
+    if (!isRecord(value)) {
+        return false;
+    }
+
+    //object destructuring
+    const { page, limit, hasNextPage } = value;
+
+    if (
+        typeof page !== "number" ||
+        !Number.isSafeInteger(page) ||  //sayfa değeri güvenli bir tam sayı değil
+        page < 1 ||
+
+        typeof limit !== "number" ||
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > MAX_AVAILABILITY_LIMIT ||
+
+        typeof hasNextPage !== "boolean"
+    ) {
+        return false;
+    }
+
+    //veritabanından araç getirilirken başlangıçta kaç kayıt atlanacak
+    const offset = (page - 1) * limit;
+
+    return (
+        Number.isSafeInteger(offset) &&
+        offset <= MAX_AVAILABILITY_OFFSET
+    );
+}
+
+//Backendden gelen availibility responseun tamamını doğrular
+export function isPublicAvailabilityResponse(
+    value: unknown,
+): value is PublicAvailabilityResponse {
+    //nesne kontrolü
+    if (!isRecord(value)) {
+        return false;
+    }
+
+    const { items, pagination } = value;
+
+    if (
+        !Array.isArray(items) ||  //gönderilen değer dizi mi
+        !items.every(isPublicAvailableVehicle) || //dizini tüm elemanları verilen koşulu sağlıyor mu
+        !isPublicAvailabilityPagination(pagination)  //pagination kontrolü
+    ) {
+        return false;
+    }
+
+    //araç sayısı - limit karşılaştırması
+    if (items.length > pagination.limit) {
+        return false;
+    }
+
+    //sonraki sayfa tutarlılık kontrolü
+    if (
+        pagination.hasNextPage &&
+        items.length !== pagination.limit
+    ) {
+        return false;
+    }
+
+    return true;
 }

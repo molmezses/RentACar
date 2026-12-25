@@ -24,6 +24,20 @@ describe("Public Availability HTTP", () => {
     returnAt: "2027-01-15T13:00:00+03:00",
   };
 
+  const pricedVehicle = {
+    id: "vehicle-1",
+    make: "Renault",
+    model: "Clio",
+    modelYear: 2024,
+    category: "ECONOMY",
+    transmission: "AUTOMATIC",
+    fuelType: "PETROL",
+    seatCount: 5,
+    hasAirConditioning: true,
+    dailyPrice: "1500.00",
+    currency: "TRY",
+  };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [PublicAvailabilityController],
@@ -103,6 +117,27 @@ describe("Public Availability HTTP", () => {
       1,
       20,
     );
+  });
+
+  it("returns the daily price as a fixed decimal string over HTTP", async () => {
+    const expectedResponse = {
+      items: [pricedVehicle],
+      pagination: {
+        page: 1,
+        limit: 20,
+        hasNextPage: false,
+      },
+    };
+    findAvailableVehiclesFromInputs.mockResolvedValueOnce(expectedResponse);
+
+    const response = await request(app.getHttpServer())
+      .get("/public/mustafa-rent/vehicles/availability")
+      .query(validQuery)
+      .expect(200);
+
+    expect(response.body).toEqual(expectedResponse);
+    expect(typeof response.body.items[0].dailyPrice).toBe("string");
+    expect(response.body.items[0].currency).toBe("TRY");
   });
 
   it("rejects missing pickupAt with HTTP 400", async () => {

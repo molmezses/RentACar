@@ -52,6 +52,21 @@ export const PUBLIC_ERROR_DEFINITIONS: Readonly<
         message: 'Reservation conflict.',
     },
 
+    [PublicErrorCode.IDEMPOTENCY_CONFLICT]: {
+        status: HttpStatus.CONFLICT,
+        message: 'Idempotency key conflicts with the original request.',
+    },
+
+    [PublicErrorCode.IDEMPOTENCY_REPLAY_EXPIRED]: {
+        status: HttpStatus.CONFLICT,
+        message: 'Reservation replay period has expired.',
+    },
+
+    [PublicErrorCode.PRICE_CHANGED]: {
+        status: HttpStatus.CONFLICT,
+        message: 'The quote price has changed. Please request a new quote.',
+    },
+
     [PublicErrorCode.PAYLOAD_TOO_LARGE]: {
         status: HttpStatus.PAYLOAD_TOO_LARGE,
         message: 'Request payload is too large.',

@@ -15,8 +15,8 @@ import { ExtraServicesModule } from './extra-services/extra-services.module.js';
 import { PublicTenantModule } from './public-tenant/public-tenant.module.js';
 import { AvailabilityModule } from "./reservations/availability/availability.module.js";
 import { PricingModule } from "./reservations/pricing/pricing.module.js";
-
 import { ReservationOutboxModule } from './reservations/outbox/reservation-outbox.module.js';
+import { ReservationCreateModule } from './reservations/create/reservation-create.module.js';
 
 @Module({
   imports: [
@@ -32,6 +32,7 @@ import { ReservationOutboxModule } from './reservations/outbox/reservation-outbo
     AvailabilityModule,
     PricingModule,
     ReservationOutboxModule,
+    ReservationCreateModule,
   ],
   controllers: [AppController],
   providers: [AppService],

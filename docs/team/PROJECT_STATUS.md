@@ -32,6 +32,10 @@ Bu dosya günlük ekip takibi içindir. Ürün ve teknoloji bilgileri [README](.
 | Tenant oturum senkronizasyonu | G9 (#71) manuel QA sırasında aynı tarayıcının farklı sekmelerinde hesap değiştirildiğinde önceki şirkete ait UI bilgilerinin ekranda kaldığı gözlemlendi. Cookie paylaşımı beklenen davranıştır ancak eski UI state'i temizlenmeli ve sekmeler arasında oturum değişiklikleri senkronize edilmelidir. BroadcastChannel ve alternatif yöntemler değerlendirilecek. Ayrı issue açılacak. | Açık |
 | Public availability fiyatı | dailyPrice iki ondalık basamaklı Decimal string, currency VehicleCurrency enum olarak döndürülür. Nihai fiyatlandırma I9 kapsamında H3 quote API üzerinden yapılır. | Kararlaştırıldı |
 | Public rezervasyon timezone | @js-temporal/polyfill kullanılır. Lokasyon timezone bilgisi önceliklidir; DST gap ve fold değerleri reddedilir. Backend ISO 8601 offset sözleşmesi korunur. | Kararlaştırıldı |
+| Reservation idempotency | Tenant scoped UUID v4, HMAC request fingerprint, AES-256-GCM response şifreleme ve 30 dakikalık replay. Süresi dolan anahtar yeni rezervasyon oluşturamaz. | Kararlaştırıldı |
+| Reservation tracking code | 128 bit CSPRNG, HMAC-SHA256, anahtar sürümleme ve maksimum 3 çakışma denemesi. | Kararlaştırıldı |
+| Reservation concurrency | Atomik transaction, advisory lock, katalog row lock ve transaction-aware availability/pricing doğrulaması. | Kararlaştırıldı |
+| Reservation abuse protection | Tenant başına 60 istek/dakika, tenant ve email başına 5 istek/10 dakika. | Kararlaştırıldı |
 
 ### 6–7 Aralık 2026 — White-label domain/slug kararı ve sonraki seri planlama notu
 
@@ -132,7 +136,7 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#93](https://github.com/molmezses/RentACar/issues/93) | H2 | Availability ve PostgreSQL concurrency koruması | Done |
 | [#94](https://github.com/molmezses/RentACar/issues/94) | H3 | Decimal fiyatlandırma ve public quote API | Done |
 | [#95](https://github.com/molmezses/RentACar/issues/95) | H4 | Reservation outbox ve güvenilir e-posta worker | Done |
-| [#96](https://github.com/molmezses/RentACar/issues/96) | H5 | Hesapsız rezervasyon oluşturma, HMAC ve idempotency | In Progress |
+| [#96](https://github.com/molmezses/RentACar/issues/96) | H5 | Hesapsız rezervasyon oluşturma, HMAC ve idempotency | Done |
 | [#97](https://github.com/molmezses/RentACar/issues/97) | H6 | Güvenli takip kodu sorgulama API'si | Backlog |
 | [#98](https://github.com/molmezses/RentACar/issues/98) | H7 | Tenant rezervasyon liste/detay ve güvenli durum geçişleri | Backlog |
 | [#99](https://github.com/molmezses/RentACar/issues/99) | I4 | Tenant lokasyon yönetimi ekranları | Done |
@@ -150,5 +154,5 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 
 | Geliştirici | Aktif issue | Durum |
 | ----------- | ----------- | ----- |
-| Mustafa | H5 — Hesapsız rezervasyon oluşturma, HMAC ve idempotency | In Progress |
-| Eda | I8 — Lokasyon, tarih ve müsait araç seçimi | Done |
+| Mustafa | H6 — Güvenli takip kodu sorgulama API'si | In Progress |
+| Eda | H5 — Hesapsız rezervasyon oluşturma, HMAC ve idempotency | Done |

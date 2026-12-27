@@ -92,6 +92,8 @@ model Tenant {
 
   reservationOutbox ReservationOutbox[]
 
+  reservationIdempotencyRecords ReservationIdempotency[]
+
   reservations Reservation[]
   timeZone     String        @default("Europe/Istanbul")
 }
@@ -394,6 +396,8 @@ model Reservation {
   pickupLocation Location @relation("ReservationPickupLocation", fields: [pickupLocationId, tenantId], references: [id, tenantId], onDelete: Restrict)
   returnLocation Location @relation("ReservationReturnLocation", fields: [returnLocationId, tenantId], references: [id, tenantId], onDelete: Restrict)
 
+  idempotencyRecord ReservationIdempotency?
+
   @@unique([id, tenantId])
   @@index([tenantId, status])
   @@index([tenantId, pickupAt])
@@ -472,4 +476,29 @@ model ReservationOutbox {
   @@index([status, nextAttemptAt])
   @@index([status, lockedUntil])
   @@index([tenantId, createdAt])
+}
+
+model ReservationIdempotency {
+  id       String @id @default(cuid())
+  tenantId String
+
+  keyHash               String @db.VarChar(64)
+  requestFingerprint    String @db.VarChar(64)
+  fingerprintKeyVersion Int
+
+  reservationId String
+
+  encryptedResponse String?
+  responseExpiresAt DateTime @db.Timestamptz(3)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  reservation Reservation @relation(fields: [reservationId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  @@unique([tenantId, keyHash])
+  @@unique([reservationId, tenantId])
+  @@index([responseExpiresAt])
 }

@@ -511,4 +511,327 @@ describe('PricingService', () => {
     expect(assertVehicleAvailable).not.toHaveBeenCalled();
     expect(findFirst).not.toHaveBeenCalled();
   });
+
+  describe('Transaction-aware pricing', () => {
+
+    const txFindVehicle = vi.fn();
+
+    const txFindExtras = vi.fn();
+
+    const tx = {
+      vehicle: {
+        findFirst: txFindVehicle,
+      },
+
+      extraService: {
+        findMany: txFindExtras,
+      },
+
+    } as unknown as Prisma.TransactionClient;
+
+    const pickupAt = new Date(
+      '2027-02-01T10:00:00Z',
+    );
+
+    const returnAt = new Date(
+      '2027-02-03T10:00:00Z',
+    );
+
+    const selections = [
+      {
+        extraServiceId: 'extra-1',
+        quantity: 2,
+      },
+      {
+        extraServiceId: 'extra-2',
+        quantity: 1,
+      },
+    ];
+
+
+    beforeEach(() => {
+
+      txFindVehicle.mockReset();
+
+      txFindExtras.mockReset();
+
+      assertVehicleAvailable.mockResolvedValue(
+        undefined,
+      );
+
+      txFindVehicle.mockResolvedValue({
+        id: 'vehicle-1',
+
+        dailyPrice:
+          new Prisma.Decimal('1000.00'),
+
+        currency:
+          VehicleCurrency.TRY,
+
+        depositAmount:
+          new Prisma.Decimal('3000.00'),
+      });
+
+      txFindExtras.mockResolvedValue([
+        {
+          id: 'extra-1',
+          name: 'Child seat',
+
+          pricingType:
+            ExtraServicePricingType.PER_DAY,
+
+          price:
+            new Prisma.Decimal('100.00'),
+
+          currency:
+            VehicleCurrency.TRY,
+
+          maxQuantity: 5,
+        },
+        {
+          id: 'extra-2',
+          name: 'Navigation',
+
+          pricingType:
+            ExtraServicePricingType.FIXED,
+
+          price:
+            new Prisma.Decimal('75.00'),
+
+          currency:
+            VehicleCurrency.TRY,
+
+          maxQuantity: 1,
+        },
+      ]);
+    });
+
+
+    it('calculates quote and extra snapshots using the transaction', async () => {
+
+      const result =
+        await service.calculateQuoteDetails(
+          'tenant-1',
+          'vehicle-1',
+          pickupAt,
+          returnAt,
+          selections,
+          tx,
+        );
+
+      expect(result.quote).toEqual({
+        rentalDays: 2,
+        dailyPrice: '1000.00',
+        vehicleTotal: '2000.00',
+        extrasTotal: '475.00',
+        rentalTotal: '2475.00',
+        currency: VehicleCurrency.TRY,
+        depositAmount: '3000.00',
+      });
+
+      expect(result.extraLines).toEqual([
+        {
+          extraServiceId: 'extra-1',
+          nameSnapshot: 'Child seat',
+
+          pricingTypeSnapshot:
+            ExtraServicePricingType.PER_DAY,
+
+          unitPriceSnapshot:
+            new Prisma.Decimal('100.00'),
+
+          currencySnapshot:
+            VehicleCurrency.TRY,
+
+          quantity: 2,
+
+          totalPrice:
+            new Prisma.Decimal('400.00'),
+        },
+        {
+          extraServiceId: 'extra-2',
+          nameSnapshot: 'Navigation',
+
+          pricingTypeSnapshot:
+            ExtraServicePricingType.FIXED,
+
+          unitPriceSnapshot:
+            new Prisma.Decimal('75.00'),
+
+          currencySnapshot:
+            VehicleCurrency.TRY,
+
+          quantity: 1,
+
+          totalPrice:
+            new Prisma.Decimal('75.00'),
+        },
+      ]);
+
+      expect(assertVehicleAvailable)
+        .toHaveBeenCalledWith(
+          'tenant-1',
+          'vehicle-1',
+          pickupAt,
+          returnAt,
+          tx,
+        );
+
+      expect(txFindVehicle)
+        .toHaveBeenCalledTimes(1);
+
+      expect(txFindExtras)
+        .toHaveBeenCalledTimes(1);
+
+      expect(findFirst)
+        .not.toHaveBeenCalled();
+
+      expect(findMany)
+        .not.toHaveBeenCalled();
+    });
+
+
+    it('returns only the quote from calculateQuote', async () => {
+
+      const quote = await service.calculateQuote(
+        'tenant-1',
+        'vehicle-1',
+        pickupAt,
+        returnAt,
+        selections,
+        tx,
+      );
+
+      expect(quote).toEqual({
+        rentalDays: 2,
+        dailyPrice: '1000.00',
+        vehicleTotal: '2000.00',
+        extrasTotal: '475.00',
+        rentalTotal: '2475.00',
+        currency: VehicleCurrency.TRY,
+        depositAmount: '3000.00',
+      });
+
+      expect(quote)
+        .not.toHaveProperty('extraLines');
+    });
+
+
+    it('returns an empty snapshot list when no extras are selected', async () => {
+
+      txFindExtras.mockResolvedValue([]);
+
+      const result =
+        await service.calculateQuoteDetails(
+          'tenant-1',
+          'vehicle-1',
+          pickupAt,
+          returnAt,
+          [],
+          tx,
+        );
+
+      expect(result.extraLines).toEqual([]);
+
+      expect(result.quote.extrasTotal)
+        .toBe('0.00');
+
+      expect(result.quote.rentalTotal)
+        .toBe('2000.00');
+    });
+
+
+    it('does not load pricing catalog for an unavailable vehicle', async () => {
+
+      assertVehicleAvailable.mockRejectedValue(
+        new ConflictException(
+          'Vehicle is unavailable',
+        ),
+      );
+
+      await expect(
+        service.calculateQuoteDetails(
+          'tenant-1',
+          'vehicle-1',
+          pickupAt,
+          returnAt,
+          selections,
+          tx,
+        ),
+      ).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      expect(txFindVehicle)
+        .not.toHaveBeenCalled();
+
+      expect(txFindExtras)
+        .not.toHaveBeenCalled();
+    });
+
+
+    it('rejects a mismatched extra service currency', async () => {
+
+      txFindExtras.mockResolvedValue([
+        {
+          id: 'extra-1',
+          name: 'Child seat',
+
+          pricingType:
+            ExtraServicePricingType.PER_DAY,
+
+          price:
+            new Prisma.Decimal('100.00'),
+
+          currency:
+            VehicleCurrency.EUR,
+
+          maxQuantity: 5,
+        },
+      ]);
+
+      await expect(
+        service.calculateQuoteDetails(
+          'tenant-1',
+          'vehicle-1',
+          pickupAt,
+          returnAt,
+          [
+            {
+              extraServiceId: 'extra-1',
+              quantity: 1,
+            },
+          ],
+          tx,
+        ),
+      ).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
+    it('rejects extra quantity exceeding the current catalog limit', async () => {
+
+      await expect(
+        service.calculateQuoteDetails(
+          'tenant-1',
+          'vehicle-1',
+          pickupAt,
+          returnAt,
+          [
+            {
+              extraServiceId: 'extra-1',
+              quantity: 6,
+            },
+            {
+              extraServiceId: 'extra-2',
+              quantity: 1,
+            },
+          ],
+          tx,
+        ),
+      ).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+  });
 });

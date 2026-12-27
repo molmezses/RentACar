@@ -36,6 +36,41 @@ process.env.JWT_SECRET =
 process.env.TENANT_INVITATION_ENCRYPTION_KEY =
   randomBytes(32).toString('hex');
 
+// H5 isolated test security keys.
+process.env.RESERVATION_TRACKING_HMAC_KEY_V1 =
+    randomBytes(32).toString('hex');
+
+process.env.RESERVATION_IDEMPOTENCY_FINGERPRINT_KEY_V1 =
+    randomBytes(32).toString('hex');
+
+process.env.RESERVATION_IDEMPOTENCY_RESPONSE_ENCRYPTION_KEY_V1 =
+    randomBytes(32).toString('hex');
+
+process.env.RESERVATION_EMAIL_RATE_LIMIT_HMAC_KEY_V1 =
+    randomBytes(32).toString('hex');
+
+
+// Independent quote and reservation outbox test keys.
+process.env.QUOTE_TOKEN_SECRET =
+    randomBytes(32).toString('hex');
+
+process.env.RESERVATION_OUTBOX_ENCRYPTION_KEY_V1 =
+    randomBytes(32).toString('hex');
+
+// Never send real reservation emails during E2E tests.
+process.env.RESERVATION_OUTBOX_WORKER_ENABLED = 'false';
+
+process.env.RESERVATION_PUBLIC_BASE_URL =
+    'http://localhost:3000';
+
+process.env.RESERVATION_ADMIN_BASE_URL =
+    'http://localhost:3000';
+
+process.env.SMTP_LOCAL_TEST_MODE = 'true';
+process.env.SMTP_HOST = 'localhost';
+process.env.SMTP_PORT = '1025';
+process.env.SMTP_FROM = 'rentacar@example.test';
+
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {

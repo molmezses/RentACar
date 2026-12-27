@@ -234,11 +234,21 @@ Ayrıntılı ürün kararı, güvenlik sınırları ve görev bazlı hatırlatma
 
 Customer, Reservation, ReservationExtra ve outbox kayıtları, uygun transaction sınırında birlikte kalıcılaştırılmalıdır.
 
-### 5.2. Önerilen endpoint
+### 5.2. Public rezervasyon oluşturma endpoint'i
 
-`POST /public/reservations`
+H5 kapsamında uygulanan endpoint:
 
-Bu URL, F9 kapsamında önerilen sözleşmedir. Nihai yol mevcut NestJS route düzeniyle uyumlandırılacaktır.
+`POST /public/:slug/reservations`
+
+Zorunlu header:
+
+`Idempotency-Key`: İstemci tarafından üretilmiş UUID v4.
+
+Tenant, I3 PublicTenantResolverService üzerinden belirlenir. Request body içerisinde tenantId kabul edilmez.
+
+Müşteri hesabı veya JWT gerekli değildir.
+
+Başarılı oluşturma ve geçerli idempotency replay işlemleri HTTP 201 döndürür. Başarılı yanıt `Cache-Control: no-store` header'ı içerir.
 
 ### 5.3. Request örneği
 
@@ -247,8 +257,9 @@ Bu URL, F9 kapsamında önerilen sözleşmedir. Nihai yol mevcut NestJS route d�
   "vehicleId": "vehicle_123",
   "pickupLocationId": "location_1",
   "returnLocationId": "location_2",
-  "pickupAt": "2026-12-15T07:30:00Z",
-  "returnAt": "2026-12-20T15:00:00Z",
+  "pickupAt": "2027-01-10T10:00:00+03:00",
+  "returnAt": "2027-01-15T10:00:00+03:00",
+  "quoteToken": "example-signed-quote-token",
   "customer": {
     "firstName": "Ahmet",
     "lastName": "Yılmaz",
@@ -327,23 +338,37 @@ HTTP `201 Created`
 
 Örnek fiyatlar ve kimlikler temsili değerlerdir.
 
-Takip kodu yalnızca ilk oluşturma yanıtında düz metin olarak gösterilir.
+Takip kodu, başarılı ilk oluşturma yanıtında ve geçerli idempotency replay yanıtında düz metin olarak gösterilir. Diğer durumlarda public API, log veya URL üzerinden paylaşılmaz. Reservation tablosunda yalnızca HMAC özeti ve anahtar sürümü saklanır.
 
 `QUEUED`, e-postanın alıcıya teslim edildiği anlamına gelmez.
 
 Public başarı yanıtı, müşteriye ait gereksiz kişisel verileri tekrar içermemelidir.
 
-### 5.6. Tekrarlanan istekler
+### 5.6. Idempotency ve tekrarlanan istekler
 
-Ağ hatası veya çift tıklama nedeniyle aynı rezervasyon isteğinin tekrar gönderilmesi mümkündür.
+H5 kapsamında tenant bazlı idempotency mekanizması uygulanmıştır.
 
-İmplementasyonda public oluşturma işlemine uygun bir idempotency mekanizması eklenmelidir.
+- Idempotency-Key zorunlu UUID v4 değeridir.
+- Anahtarın tenant kapsamındaki SHA-256 özeti saklanır.
+- Normalize edilmiş request verilerinden HMAC-SHA256 fingerprint üretilir.
+- Aynı anahtar ve aynı request için ikinci müşteri, rezervasyon, ek hizmet veya outbox kaydı oluşturulmaz.
+- PostgreSQL transaction seviyesinde advisory lock ve unique constraint kullanılarak eşzamanlı tekrar istekleri güvenli şekilde yönetilir.
+- Başarılı response AES-256-GCM ile şifrelenerek ReservationIdempotency tablosunda 30 dakika saklanır.
+- Geçerli replay sırasında aynı rezervasyon ve takip kodu HTTP 201 ile döndürülür.
+- Aynı anahtar farklı request ile kullanılırsa HTTP 409 IDEMPOTENCY_CONFLICT döndürülür.
+- Replay süresi dolmuşsa HTTP 409 IDEMPOTENCY_REPLAY_EXPIRED döndürülür.
+- Cleanup service 60 saniyelik aralıklarla süresi dolan şifreli response alanlarını temizler. Süre kontrolü cleanup işleminden bağımsız olarak her replay sırasında uygulanır.
+- Idempotency anahtar kaydı, bağlı rezervasyonun saklama yaşam döngüsü boyunca korunur. Süresi dolmuş aynı anahtar yeni rezervasyon oluşturamaz.
 
-Aynı idempotency anahtarı ve aynı istek için ikinci bir Customer/Reservation oluşturulmamalıdır.
+Customer, Reservation, ReservationExtra, fiyat snapshot'ları, iki outbox event ve idempotency response kaydı tek atomik transaction içerisinde oluşturulur.
 
-İlk yanıtta verilen takip kodunun geri getirilebilmesi için kodun yalnızca hash olarak saklanması ile tekrar yanıt üretme gereksinimi ayrıca çözümlenmelidir.
+I10 frontend sözleşmesi:
 
-Önerilen yaklaşım, kısa süreli ve güvenli bir idempotency yanıt kaydıdır; hassas yanıt verisinin saklama süresi sınırlı olmalıdır.
+- Ağ hatası veya kayıp HTTP response durumunda aynı anahtar ve aynı request tekrar kullanılmalıdır.
+- Belirsiz sonuçlarda otomatik olarak yeni idempotency anahtarı üretilmemelidir.
+- HTTP 429 durumunda Retry-After bilgisine uyulmalıdır.
+- PRICE_CHANGED durumunda yeni fiyat teklifi alınmalı ve müşteri yeniden onay vermelidir.
+- Replay süresi dolduğunda otomatik olarak ikinci rezervasyon oluşturulmamalıdır. Güvenli müşteri yönlendirmesi I10 kapsamında uygulanmalıdır.
 
 ---
 
@@ -368,7 +393,7 @@ Takip kodu:
 
 Örnek görünüm:
 
-`RC-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`
+`RC-A1B2-C3D4-E5F6-7890-1234-5678-9ABC-DEF0`
 
 Biçim yalnızca örnektir; gerçek karakter kümesi ve uzunluğu 128 bit entropiyi koruyacak şekilde seçilmelidir.
 
@@ -393,6 +418,14 @@ Sunucu sırrı kaynak kodda veya veritabanında düz metin yapılandırma olarak
 Anahtar rotasyonu ve eski kodların doğrulanması için anahtar sürümleme stratejisi tasarlanmalıdır.
 
 Takip kodu loglarda, hata mesajlarında veya analitik event'lerinde açık biçimde yazılmamalıdır.
+
+H5 implementasyonunda takip kodu, CSPRNG üzerinden üretilen 16 rastgele byte ile 128 bit entropi içerir. Hexadecimal karakterler okunabilir sekiz gruba ayrılır.
+
+Takip kodu normalize edildikten sonra HMAC-SHA256 özeti hesaplanır. Reservation kaydında trackingCodeHash ve trackingKeyVersion saklanır.
+
+Unique constraint çakışmasında en fazla üç oluşturma denemesi yapılır. Tüm denemeler başarısız olursa transaction geri alınır.
+
+Mevcut anahtar sürümü V1'dir. H6, ortak takip kodu normalizasyonu ve TrackingCodeCryptoService altyapısını kullanmalıdır. Gelecekte anahtar rotasyonu yapılırken önceki sürümlerin doğrulanabilirliği korunmalıdır.
 
 ### 6.4. Public takip endpoint'i
 
@@ -1010,6 +1043,16 @@ idempotency ve replay koruması H5 kapsamındadır.
 
 Bu işlemler henüz H3 tarafından gerçekleştirilmez.
 
+H5 ile bu entegrasyon uygulanmıştır.
+
+Katalog kilitleme sırası: idempotency advisory lock, tenant, tenant admin, vehicle, ID sırasına göre location kayıtları ve ID sırasına göre extra service kayıtları.
+
+Müsaitlik, lokasyon yetenekleri, araç ve ek hizmetlerin aktiflik durumu ile fiyat bilgileri aynı transaction içerisinde yeniden doğrulanır.
+
+I1 ve I2 katalog silme işlemleriyle eşzamanlı rezervasyon oluşturma davranışı gerçek PostgreSQL testleriyle doğrulanmıştır.
+
+H7 rezervasyon durum geçişleri ortak kilit sırasını ve CONFIRMED müsaitlik kontrolünü korumalıdır.
+
 ### 11.7. Hata durumları
 
 - 400: Geçersiz DTO, tarih, lokasyon veya ek hizmet.
@@ -1220,6 +1263,9 @@ Başarı ekranındaki takip kodu, e-posta tesliminden bağımsız olarak müşte
 | RATE_LIMITED              | 429  | İstek limiti aşıldı                         |
 | CLIENT_ERROR              | 4xx  | Özel hata kodu tanımlanmamış istemci hatası |
 | INTERNAL_ERROR            | 5xx  | Beklenmeyen sunucu hatası                   |
+| PRICE_CHANGED | 409 | Güncel fiyat tekliften farklı |
+| IDEMPOTENCY_CONFLICT | 409 | Aynı anahtar farklı request ile kullanıldı |
+| IDEMPOTENCY_REPLAY_EXPIRED | 409 | Başarılı response tekrar oynatma süresi doldu |
 
 ### 14.1. I3 – Public API hata yönetimi
 
@@ -1326,6 +1372,18 @@ Public JSON ve URL-encoded body parser hataları, tanımlanmış hata türleri i
 Gzip ile sıkıştırılmış body ve Content-Length içermeyen chunked isteklerde boyut kontrolü test edilmiştir.
 
 Public rate limit ve exception filter mevcut admin authentication mekanizmasını değiştirmez.
+
+H5 kapsamında mevcut I3 güvenlik politikalarına ek olarak aşağıdaki rezervasyon oluşturma limitleri uygulanır:
+
+| Politika | Değer |
+| --- | --- |
+| Rezervasyon tenant rate limit | 60 istek / 60 saniye |
+| Rezervasyon tenant ve email rate limit | 5 istek / 600 saniye |
+| Email rate limit anahtarı | HMAC-SHA256 |
+
+Email adresi rate limit storage anahtarında açık şekilde saklanmaz. Rate limit kontrolleri başarılı, başarısız ve replay isteklerine uygulanır.
+
+Mevcut in-memory storage ve trusted proxy yapılandırması geliştirme ortamı içindir. Production öncesinde ortak storage, anahtar yaşam döngüsü, kapasite ve güvenilir proxy zinciri değerlendirilmelidir.
 
 ### 15.6. Production öncesi tamamlanacak güvenlik ve kapasite çalışmaları
 

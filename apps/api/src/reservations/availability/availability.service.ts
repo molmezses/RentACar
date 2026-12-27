@@ -9,6 +9,10 @@ import { validateAvailabilityPagination } from './availability-pagination.js';
 
 import { parseReservationDateRange } from '../utils/parse-reservation-date-range.js';
 
+import type {
+  Prisma,
+} from '../../../generated/prisma/client.js';
+
 const MAX_AVAILABILITY_DURATION_DAYS = 90;
 
 @Injectable()
@@ -107,8 +111,12 @@ export class AvailabilityService {
     };
   }
 
-  async findValidPickupLocation(tenantId: string, locationId: string) {
-    return this.prisma.location.findFirst({
+  async findValidPickupLocation(
+    tenantId: string,
+    locationId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    return db.location.findFirst({
       where: {
         id: locationId,
         tenantId,
@@ -119,8 +127,13 @@ export class AvailabilityService {
     });
   }
 
-  async findValidReturnLocation(tenantId: string, locationId: string) {
-    return this.prisma.location.findFirst({
+
+  async findValidReturnLocation(
+    tenantId: string,
+    locationId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    return db.location.findFirst({
       where: {
         id: locationId,
         tenantId,
@@ -131,18 +144,36 @@ export class AvailabilityService {
     });
   }
 
+
   async validateLocations(
     tenantId: string,
     pickupLocationId: string,
     returnLocationId: string,
+    db: Prisma.TransactionClient = this.prisma,
   ) {
-    const [pickupLocation, returnLocation] = await Promise.all([
-      this.findValidPickupLocation(tenantId, pickupLocationId),
-      this.findValidReturnLocation(tenantId, returnLocationId),
+
+    const [
+      pickupLocation,
+      returnLocation,
+    ] = await Promise.all([
+
+      this.findValidPickupLocation(
+        tenantId,
+        pickupLocationId,
+        db,
+      ),
+
+      this.findValidReturnLocation(
+        tenantId,
+        returnLocationId,
+        db,
+      ),
     ]);
 
     if (!pickupLocation || !returnLocation) {
-      throw new BadRequestException('Invalid pickup or return location');
+      throw new BadRequestException(
+        'Invalid pickup or return location',
+      );
     }
 
     return {
@@ -235,33 +266,44 @@ export class AvailabilityService {
     tenantId: string,
     vehicleId: string,
     pickupAt: Date,
-    returnAt: Date
+    returnAt: Date,
+    db: Prisma.TransactionClient = this.prisma,
   ): Promise<void> {
 
-    this.validateDateRange(pickupAt, returnAt);
+    this.validateDateRange(
+      pickupAt,
+      returnAt,
+    );
 
-    const vehicle = await this.prisma.vehicle.findFirst({
+    const vehicle = await db.vehicle.findFirst({
       where: {
         id: vehicleId,
         tenantId,
         fleetStatus: FleetStatus.ACTIVE,
+        //müşterinin seçtiği tarih aralığıyla çakışan, onaylanmış bir rezervasyon bulunmasın
         reservations: {
           none: {
             status: ReservationStatus.CONFIRMED,
-            pickupAt: { lt: returnAt },
-            returnAt: { gt: pickupAt },
+
+            pickupAt: {
+              lt: returnAt,
+            },
+
+            returnAt: {
+              gt: pickupAt,
+            },
           },
         },
       },
       select: {
         id: true,
-      }
+      },
     });
 
     if (!vehicle) {
-      throw new ConflictException("Vehicle is not available for the selected dates.")
+      throw new ConflictException(
+        'Vehicle is not available for the selected dates.',
+      );
     }
-
   }
-
 }

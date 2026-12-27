@@ -60,6 +60,41 @@ Never commit `.env`, `.env.test`, access tokens or database passwords.
 
 The project also uses a separate test database configuration. Refer to the existing Prisma test configuration before running database integration tests.
 
+### H5 Reservation security configuration
+
+Accountless reservation creation requires four independent server-side security keys in the root `.env` file:
+
+```dotenv
+RESERVATION_TRACKING_HMAC_KEY_V1=<64-character-hex-key>
+RESERVATION_IDEMPOTENCY_FINGERPRINT_KEY_V1=<64-character-hex-key>
+RESERVATION_IDEMPOTENCY_RESPONSE_ENCRYPTION_KEY_V1=<64-character-hex-key>
+RESERVATION_EMAIL_RATE_LIMIT_HMAC_KEY_V1=<64-character-hex-key>
+```
+
+Generate each key independently using a cryptographically secure random source.
+
+Never commit, disclose or overwrite existing security keys without an approved rotation strategy.
+
+H5 migration:
+
+`20261225175540_reservation_idempotency`
+
+After pulling the merged changes, verify the target database and run from `apps/api`:
+
+```bash
+npx prisma migrate deploy
+npx prisma generate
+npx prisma migrate status
+```
+
+Apply the migration separately to the isolated `rentacar_test` database before running E2E tests.
+
+The E2E configuration generates independent test encryption and HMAC keys, disables the reservation outbox scheduler and uses local SMTP configuration.
+
+No additional npm dependencies are required by H5.
+
+Restart the backend after applying the migration and configuring the required environment variables.
+
 ## 4. Start Database Services
 
 From the repository root:

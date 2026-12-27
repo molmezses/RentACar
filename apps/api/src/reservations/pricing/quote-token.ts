@@ -45,6 +45,22 @@ export type QuoteTokenData = Omit<
   'version' | 'quoteId' | 'issuedAt' | 'expiresAt'
 >;
 
+export type QuoteReservationData = Pick<
+    QuoteTokenData,
+    | 'tenantId'
+    | 'vehicleId'
+    | 'pickupLocationId'
+    | 'returnLocationId'
+    | 'pickupAt'
+    | 'returnAt'
+    | 'extras'
+>;
+
+export type QuotePriceData = Omit<
+    QuoteTokenData,
+    keyof QuoteReservationData
+>;
+
 function getSecret(): string {
   const secret = process.env['QUOTE_TOKEN_SECRET'];
 
@@ -134,86 +150,133 @@ export function verifyQuoteToken(token: string): QuoteTokenPayload {
   return payload;
 }
 
+//Doğrulanmış quote toekn içindeki rezervasyon seçimleriyle müşterini yeni gönderdiği rezervasyon seçimleri eşleşiyor mu
+export function assertQuoteReservationIdentity(
+    payload: QuoteTokenPayload, //kontrol edilmmiş tokenin içeriği
+    expected: QuoteReservationData, //müşterinin gerçek rezervasyon için gönderdiği bilgiler
+): void {
+
+    const fields = [
+        'tenantId',
+        'vehicleId',
+        'pickupLocationId',
+        'returnLocationId',
+        'pickupAt',
+        'returnAt',
+    ] as const;
+
+    //Belirlenen alanları tek tek karşılaştırıyoruz
+    for (const field of fields) {
+
+        if (payload[field] !== expected[field]) {
+
+            throw new BadRequestException(
+                'Quote no longer matches reservation',
+            );
+        }
+    }
+
+    function normalizeExtras(
+        extras: QuoteReservationData['extras'],
+    ): string {
+
+        if (extras.length > 20) {
+            throw new BadRequestException(
+                'Invalid quote extras',
+            );
+        }
+
+        const ids = new Set<string>();
+
+        const normalized = extras.map((extra) => {
+
+            if (
+                !extra ||
+                typeof extra.extraServiceId !== 'string' ||
+                extra.extraServiceId.length === 0 ||
+                extra.extraServiceId.length > 128 ||
+                !Number.isSafeInteger(extra.quantity) ||
+                extra.quantity < 1 ||
+                extra.quantity > 1000 ||
+                ids.has(extra.extraServiceId)
+            ) {
+                throw new BadRequestException(
+                    'Invalid quote extras',
+                );
+            }
+
+            ids.add(extra.extraServiceId);
+
+            return {
+                extraServiceId: extra.extraServiceId,
+                quantity: extra.quantity,
+            };
+        });
+
+        normalized.sort((a, b) =>
+            a.extraServiceId < b.extraServiceId
+                ? -1
+                : a.extraServiceId > b.extraServiceId
+                    ? 1
+                    : 0,
+        );
+
+        return JSON.stringify(normalized);
+    }
+
+    if (
+        normalizeExtras(payload.extras) !==
+        normalizeExtras(expected.extras)
+    ) {
+
+        throw new BadRequestException(
+            'Quote extras no longer match reservation',
+        );
+    }
+}
+
+//Müşterinin önceden onayladığı fiyat bilgisiyle backendin yeniden hesapladığı fiyat bilgisini karşılaştır
+export function matchesQuotePrice(
+    payload: QuoteTokenPayload,
+    expected: QuotePriceData,
+): boolean {
+
+    const fields = [
+        'rentalDays',
+        'dailyPrice',
+        'vehicleTotal',
+        'extrasTotal',
+        'rentalTotal',
+        'depositAmount',
+        'currency',
+    ] as const;
+    //fiyat alanlarının hepsi eşleşiyorsa true
+    return fields.every(
+        (field) => payload[field] === expected[field],
+    );
+}
+
+
 export function verifyQuoteForReservation(
-  token: string,
-  expected: QuoteTokenData,
+    token: string,
+    expected: QuoteTokenData,
 ): QuoteTokenPayload {
-  const payload = verifyQuoteToken(token);
 
-  const fields = [
-    'tenantId',
-    'vehicleId',
-    'pickupLocationId',
-    'returnLocationId',
-    'pickupAt',
-    'returnAt',
-    'rentalDays',
-    'dailyPrice',
-    'vehicleTotal',
-    'extrasTotal',
-    'rentalTotal',
-    'depositAmount',
-    'currency',
-  ] as const;
+    const payload = verifyQuoteToken(token);
 
-  for (const field of fields) {
-    if (payload[field] !== expected[field]) {
-      throw new BadRequestException('Quote no longer matches reservation');
-    }
-  }
-
-  if (
-    typeof payload.quoteId !== 'string' ||
-    !/^[0-9a-f-]{36}$/i.test(payload.quoteId) ||
-    !Array.isArray(payload.extras)
-  ) {
-    throw new BadRequestException('Invalid quote token');
-  }
-
-  function normalizeExtras(extras: QuoteTokenData['extras']): string {
-    if (extras.length > 20) {
-      throw new BadRequestException('Invalid quote extras');
-    }
-
-    const ids = new Set<string>();
-
-    const normalized = extras.map((extra) => {
-      if (
-        !extra ||
-        typeof extra.extraServiceId !== 'string' ||
-        extra.extraServiceId.length === 0 ||
-        extra.extraServiceId.length > 128 ||
-        !Number.isSafeInteger(extra.quantity) ||
-        extra.quantity < 1 ||
-        ids.has(extra.extraServiceId)
-      ) {
-        throw new BadRequestException('Invalid quote extras');
-      }
-
-      ids.add(extra.extraServiceId);
-
-      return {
-        extraServiceId: extra.extraServiceId,
-        quantity: extra.quantity,
-      };
-    });
-
-    normalized.sort((a, b) =>
-      a.extraServiceId < b.extraServiceId
-        ? -1
-        : a.extraServiceId > b.extraServiceId
-          ? 1
-          : 0,
+    assertQuoteReservationIdentity(
+        payload,
+        expected,
     );
 
-    return JSON.stringify(normalized);
-  }
+    if (!matchesQuotePrice(payload, expected)) {
 
-  if (normalizeExtras(payload.extras) !== normalizeExtras(expected.extras)) {
-    throw new BadRequestException('Quote extras no longer match reservation');
-  }
+        throw new BadRequestException(
+            'Quote no longer matches reservation',
+        );
+    }
 
-  return payload;
+    return payload;
 }
 
 function assertValidQuotePayload(

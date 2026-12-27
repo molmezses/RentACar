@@ -6,6 +6,10 @@ import {
 } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
+import type {
+  Prisma,
+} from '../../../generated/prisma/client.js';
+
 import { calculateRentalDays } from './calculate-rental-days.js';
 
 import { calculateVehicleTotal } from './calculate-vehicle-total.js';
@@ -26,10 +30,16 @@ export class PricingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly availability: AvailabilityService,
-  ) {}
+  ) { }
 
-  async findValidVehicle(tenantId: string, vehicleId: string) {
-    const vehicle = await this.prisma.vehicle.findFirst({
+  //İlgili şirkete ait aktif araçcın fiyatlandırma bilgisini getirir
+  async findValidVehicle(
+    tenantId: string,
+    vehicleId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+
+    const vehicle = await db.vehicle.findFirst({
       where: {
         id: vehicleId,
         tenantId,
@@ -44,26 +54,42 @@ export class PricingService {
     });
 
     if (!vehicle) {
-      throw new BadRequestException('Invalid or unavailable vehicle.');
+      throw new BadRequestException(
+        'Invalid or unavailable vehicle.',
+      );
     }
 
     return vehicle;
   }
 
-  async findValidExtraServices(tenantId: string, extraServiceIds: string[]) {
+  //Müşterinin seçtiği ek hizmetin fiyatlandırma bilgisini getirir
+  async findValidExtraServices(
+    tenantId: string,
+    extraServiceIds: string[],
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+
     if (extraServiceIds.length > 20) {
-      throw new BadRequestException('Too many extra services');
+      throw new BadRequestException(
+        'Too many extra services',
+      );
     }
 
     const uniqueIds = new Set(extraServiceIds);
 
-    if (uniqueIds.size !== extraServiceIds.length) {
-      throw new BadRequestException('Duplicate extra services');
+    if (
+      uniqueIds.size !== extraServiceIds.length
+    ) {
+      throw new BadRequestException(
+        'Duplicate extra services',
+      );
     }
 
-    const services = await this.prisma.extraService.findMany({
+    const services = await db.extraService.findMany({
       where: {
-        id: { in: extraServiceIds },
+        id: {
+          in: extraServiceIds,
+        },
         tenantId,
         isActive: true,
         deletedAt: null,
@@ -78,8 +104,12 @@ export class PricingService {
       },
     });
 
-    if (services.length !== extraServiceIds.length) {
-      throw new BadRequestException('Invalid or unavailable extra service');
+    if (
+      services.length !== extraServiceIds.length
+    ) {
+      throw new BadRequestException(
+        'Invalid or unavailable extra service',
+      );
     }
 
     return services;
@@ -129,20 +159,38 @@ export class PricingService {
       extraServiceId: string;
       quantity: number;
     }>,
+    db: Prisma.TransactionClient = this.prisma,
   ) {
-    const vehicle = await this.findValidVehicle(tenantId, vehicleId);
 
+    //Aracın fiyatlandırma bilgisini getirir
+    const vehicle =
+      await this.findValidVehicle(
+        tenantId,
+        vehicleId,
+        db,
+      );
+
+    //Seçilen ek hizmetlerin idsini çıkarır
     const extraServiceIds = selections.map(
       (selection) => selection.extraServiceId,
     );
 
-    const services = await this.findValidExtraServices(
-      tenantId,
-      extraServiceIds,
+    //Ek hizmetlerin fiyatlandırma bilgisini getirir
+    const services =
+      await this.findValidExtraServices(
+        tenantId,
+        extraServiceIds,
+        db,
+      );
+
+    //Ek hizmetlerin para birimlerini ve adtlerini doğrular
+    this.validateExtraSelections(
+      selections,
+      services,
+      vehicle.currency,
     );
 
-    this.validateExtraSelections(selections, services, vehicle.currency);
-
+    //Araç ve hizmet bilgierini döndürme
     return {
       vehicle,
       services,
@@ -153,68 +201,170 @@ export class PricingService {
     return calculateRentalDays(pickupAt, returnAt);
   }
 
+  //Asıl hesaplama işlemini calculateQuoteDetails yapar , elde edilen sonuçtan sadece quote alanını alır
   async calculateQuote(
     tenantId: string,
     vehicleId: string,
     pickupAt: Date,
     returnAt: Date,
     selections: Array<{
-      extraServiceId: string;
-      quantity: number;
+        extraServiceId: string;
+        quantity: number;
     }>,
-  ) {
-    const rentalDays = this.calculateQuoteDays(pickupAt, returnAt);
+    db?: Prisma.TransactionClient,
+) {
 
-    await this.availability.assertVehicleAvailable(
-      tenantId,
-      vehicleId,
-      pickupAt,
-      returnAt,
+    const { quote } =
+        await this.calculateQuoteDetails(
+            tenantId,
+            vehicleId,
+            pickupAt,
+            returnAt,
+            selections,
+            db,
+        );
+
+    return quote;
+}
+
+
+async calculateQuoteDetails(
+    tenantId: string,
+    vehicleId: string,
+    pickupAt: Date,
+    returnAt: Date,
+    selections: Array<{
+        extraServiceId: string;
+        quantity: number;
+    }>,
+    db?: Prisma.TransactionClient,
+) {
+
+    const rentalDays = this.calculateQuoteDays(
+        pickupAt,
+        returnAt,
     );
 
-    const { vehicle, services } = await this.loadPricingCatalog(
-      tenantId,
-      vehicleId,
-      selections,
-    );
+    //Transaction gönderildi mi gönderidiyse müsait mi
+    if (db !== undefined) {
 
-    const vehicleTotal = calculateVehicleTotal(vehicle.dailyPrice, rentalDays);
+        await this.availability.assertVehicleAvailable(
+            tenantId,
+            vehicleId,
+            pickupAt,
+            returnAt,
+            db,
+        );
 
-    const serviceMap = new Map(
-      services.map((service) => [service.id, service]),
-    );
+    } else {
 
-    const extraTotals = selections.map((selection) => {
-      const extraService = serviceMap.get(selection.extraServiceId);
-
-      if (!extraService) {
-        throw new BadRequestException('Invalid extra service');
-      }
-
-      return calculateExtraTotal(
-        extraService.price,
-        extraService.pricingType,
-        selection.quantity,
-        rentalDays,
-      );
-    });
-
-    const totals = calculateRentalTotal(vehicleTotal, extraTotals);
-
-    if (vehicle.depositAmount !== null) {
-      validateMoney(vehicle.depositAmount);
+        await this.availability.assertVehicleAvailable(
+            tenantId,
+            vehicleId,
+            pickupAt,
+            returnAt,
+        );
     }
 
-    return {
-      rentalDays,
-      dailyPrice: vehicle.dailyPrice.toFixed(2),
-      vehicleTotal: totals.vehicleTotal.toFixed(2),
-      extrasTotal: totals.extrasTotal.toFixed(2),
-      rentalTotal: totals.rentalTotal.toFixed(2),
-      currency: vehicle.currency,
-      depositAmount: vehicle.depositAmount?.toFixed(2) ?? null,
+    const { vehicle, services } =
+        await this.loadPricingCatalog(
+            tenantId,
+            vehicleId,
+            selections,
+            db,
+        );
+
+    const vehicleTotal = calculateVehicleTotal(
+        vehicle.dailyPrice,
+        rentalDays,
+    );
+
+    //Ek hizmetleri id leri üzerinden bulabileceğimiz veri yapısına dönüştürüyoruz
+    const serviceMap = new Map(
+        services.map(
+            (service) => [service.id, service],
+        ),
+    );
+
+    //Müşterinin seçtiği her ek hizmet için rezervasyon anındaki hizmet bilgilerini ve toplam fiyatını içeren yeni bir nesne oluşturuyoruz
+    const extraLines = selections.map((selection) => {
+
+        const extraService = serviceMap.get(
+            selection.extraServiceId,
+        );
+
+        if (!extraService) {
+            throw new BadRequestException(
+                'Invalid extra service',
+            );
+        }
+
+        const totalPrice = calculateExtraTotal(
+            extraService.price,
+            extraService.pricingType,
+            selection.quantity,
+            rentalDays,
+        );
+
+        return {
+            extraServiceId: extraService.id,
+
+            nameSnapshot: extraService.name,
+
+            pricingTypeSnapshot:
+                extraService.pricingType,
+
+            unitPriceSnapshot:
+                extraService.price,
+
+            currencySnapshot:
+                extraService.currency,
+
+            quantity:
+                selection.quantity,
+
+            totalPrice,
+        };
+    });
+
+    const totals = calculateRentalTotal(
+        vehicleTotal,
+        extraLines.map(
+            (extra) => extra.totalPrice,
+        ),
+    );
+
+    if (vehicle.depositAmount !== null) {
+        validateMoney(vehicle.depositAmount);
+    }
+
+    const quote = {
+        rentalDays,
+
+        dailyPrice:
+            vehicle.dailyPrice.toFixed(2),
+
+        vehicleTotal:
+            totals.vehicleTotal.toFixed(2),
+
+        extrasTotal:
+            totals.extrasTotal.toFixed(2),
+
+        rentalTotal:
+            totals.rentalTotal.toFixed(2),
+
+        currency:
+            vehicle.currency,
+
+        depositAmount:
+            vehicle.depositAmount?.toFixed(2) ?? null,
     };
-  }
+
+    return {
+        quote,  //Toplam fiyat, günlük fiyat, depozito, para birimi ve kiralama süresi
+        extraLines,  //Her ek hizmetin snapshot alanları ve ayrı toplam fiyatı
+    };
+}
 
   async calculateQuoteFromInputs(
     tenantId: string,

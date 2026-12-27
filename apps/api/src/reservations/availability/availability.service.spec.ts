@@ -803,4 +803,190 @@ describe('AvailabilityService', () => {
     expect(findVehicleFirst).not.toHaveBeenCalled();
   });
 
+  describe('Transaction-aware availability', () => {
+
+    const txFindLocation = vi.fn();
+
+    const txFindVehicle = vi.fn();
+
+    const tx = {
+      location: {
+        findFirst: txFindLocation,
+      },
+      vehicle: {
+        findFirst: txFindVehicle,
+      },
+    } as unknown as Prisma.TransactionClient;
+
+
+    beforeEach(() => {
+      vi.resetAllMocks();
+    });
+
+
+    it('validates both locations using the provided transaction', async () => {
+
+      txFindLocation
+        .mockResolvedValueOnce({
+          id: pickupLocationId,
+          tenantId,
+          allowsPickup: true,
+        })
+        .mockResolvedValueOnce({
+          id: returnLocationId,
+          tenantId,
+          allowsReturn: true,
+        });
+
+      const result =
+        await service.validateLocations(
+          tenantId,
+          pickupLocationId,
+          returnLocationId,
+          tx,
+        );
+
+      expect(result.pickupLocation.id)
+        .toBe(pickupLocationId);
+
+      expect(result.returnLocation.id)
+        .toBe(returnLocationId);
+
+      expect(txFindLocation)
+        .toHaveBeenCalledTimes(2);
+
+      expect(txFindLocation)
+        .toHaveBeenNthCalledWith(1, {
+          where: {
+            id: pickupLocationId,
+            tenantId,
+            isActive: true,
+            deletedAt: null,
+            allowsPickup: true,
+          },
+        });
+
+      expect(txFindLocation)
+        .toHaveBeenNthCalledWith(2, {
+          where: {
+            id: returnLocationId,
+            tenantId,
+            isActive: true,
+            deletedAt: null,
+            allowsReturn: true,
+          },
+        });
+
+      expect(findFirst).not.toHaveBeenCalled();
+    });
+
+
+    it('rejects an invalid location inside the transaction', async () => {
+
+      txFindLocation.mockResolvedValue(null);
+
+      await expect(
+        service.validateLocations(
+          tenantId,
+          pickupLocationId,
+          returnLocationId,
+          tx,
+        ),
+      ).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+
+      expect(findFirst).not.toHaveBeenCalled();
+    });
+
+
+    it('checks vehicle availability using the provided transaction', async () => {
+
+      txFindVehicle.mockResolvedValue({
+        id: 'vehicle-1',
+      });
+
+      await expect(
+        service.assertVehicleAvailable(
+          tenantId,
+          'vehicle-1',
+          pickupAt,
+          returnAt,
+          tx,
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(txFindVehicle)
+        .toHaveBeenCalledWith({
+          where: {
+            id: 'vehicle-1',
+            tenantId,
+            fleetStatus: FleetStatus.ACTIVE,
+
+            reservations: {
+              none: {
+                status:
+                  ReservationStatus.CONFIRMED,
+
+                pickupAt: {
+                  lt: returnAt,
+                },
+
+                returnAt: {
+                  gt: pickupAt,
+                },
+              },
+            },
+          },
+          select: {
+            id: true,
+          },
+        });
+
+      expect(findVehicleFirst)
+        .not.toHaveBeenCalled();
+    });
+
+
+    it('rejects an unavailable vehicle inside the transaction', async () => {
+
+      txFindVehicle.mockResolvedValue(null);
+
+      await expect(
+        service.assertVehicleAvailable(
+          tenantId,
+          'vehicle-1',
+          pickupAt,
+          returnAt,
+          tx,
+        ),
+      ).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      expect(findVehicleFirst)
+        .not.toHaveBeenCalled();
+    });
+
+    it('rejects invalid dates before querying the transaction', async () => {
+
+      await expect(
+        service.assertVehicleAvailable(
+          tenantId,
+          'vehicle-1',
+          returnAt,
+          pickupAt,
+          tx,
+        ),
+      ).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+
+      expect(txFindVehicle)
+        .not.toHaveBeenCalled();
+
+      expect(findVehicleFirst)
+        .not.toHaveBeenCalled();
+    });
+  });
 });

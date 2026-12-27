@@ -319,4 +319,40 @@ describe('PublicExceptionFilter', () => {
 
         expect(loggerSpy).not.toHaveBeenCalled();
     });
+
+    it.each([
+        {
+            code: PublicErrorCode.IDEMPOTENCY_CONFLICT,
+            message: 'Idempotency key conflicts with the original request.',
+        },
+        {
+            code: PublicErrorCode.IDEMPOTENCY_REPLAY_EXPIRED,
+            message: 'Reservation replay period has expired.',
+        },
+        {
+            code: PublicErrorCode.PRICE_CHANGED,
+            message: 'The quote price has changed. Please request a new quote.',
+        },
+    ])('should preserve reservation error code $code', ({
+        code,
+        message,
+    }) => {
+        filter.catch(
+            new PublicApiException(code),
+            host,
+        );
+
+        expect(response.status).toHaveBeenCalledWith(
+            HttpStatus.CONFLICT,
+        );
+
+        expect(response.json).toHaveBeenCalledWith({
+            error: {
+                code,
+                message,
+            },
+        });
+
+        expect(loggerSpy).not.toHaveBeenCalled();
+    });
 });

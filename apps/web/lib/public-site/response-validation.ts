@@ -38,6 +38,10 @@ import type {
     PublicAvailabilityResponse,
 } from "@/types/public-availability";
 
+import type {
+    PublicQuoteResponse,
+} from "@/types/public-quote";
+
 // Gelen verinin geçerli bir nesne olup olmadığını kontrol eder
 function isRecord(
     value: unknown,
@@ -332,6 +336,125 @@ export function isPublicAvailabilityResponse(
     if (
         pagination.hasNextPage &&
         items.length !== pagination.limit
+    ) {
+        return false;
+    }
+
+    return true;
+}
+
+const MAX_QUOTE_RENTAL_DAYS = 90;
+
+const MAX_QUOTE_TOKEN_LENGTH = 8192;
+
+//Quote token kontrolü
+const QUOTE_TOKEN_PATTERN =
+    /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+
+//Gönderilen değer backendin parasal veri sözleşmesine uygun mu
+function isPublicQuoteMoney(
+    value: unknown,
+): value is string {
+
+    return (
+        typeof value === "string" &&
+        PUBLIC_PRICE_PATTERN.test(value)
+    );
+}
+
+//Parasal değeri en küçük para birimi cinsine dönüştürüyoruz
+function toMinorUnits(
+    value: string,
+): bigint {
+
+    return BigInt(
+        value.replace(".", ""),
+    );
+}
+
+//Gerekli alanların geçerli olup olmadığını kontrol eder
+export function isPublicQuoteResponse(
+    value: unknown,
+): value is PublicQuoteResponse {
+
+    if (!isRecord(value)) {
+        return false;
+    }
+
+    const {
+        rentalDays,
+        dailyPrice,
+        vehicleTotal,
+        extrasTotal,
+        rentalTotal,
+        depositAmount,
+        currency,
+        quoteToken,
+    } = value;
+
+    if (
+        typeof rentalDays !== "number" ||
+        !Number.isSafeInteger(rentalDays) ||
+        rentalDays < 1 ||
+        rentalDays > MAX_QUOTE_RENTAL_DAYS
+    ) {
+        return false;
+    }
+
+    if (
+        !isPublicQuoteMoney(dailyPrice) ||
+        !isPublicQuoteMoney(vehicleTotal) ||
+        !isPublicQuoteMoney(extrasTotal) ||
+        !isPublicQuoteMoney(rentalTotal)
+    ) {
+        return false;
+    }
+
+    if (
+        depositAmount !== null &&
+        !isPublicQuoteMoney(depositAmount)
+    ) {
+        return false;
+    }
+
+    if (
+        !PUBLIC_VEHICLE_CURRENCIES.some(
+            (item) => item === currency,
+        )
+    ) {
+        return false;
+    }
+
+    if (
+        typeof quoteToken !== "string" ||
+        quoteToken.length > MAX_QUOTE_TOKEN_LENGTH ||
+        !QUOTE_TOKEN_PATTERN.test(quoteToken)
+    ) {
+        return false;
+    }
+
+    const dailyPriceMinor =
+        toMinorUnits(dailyPrice);
+
+    const vehicleTotalMinor =
+        toMinorUnits(vehicleTotal);
+
+    const extrasTotalMinor =
+        toMinorUnits(extrasTotal);
+
+    const rentalTotalMinor =
+        toMinorUnits(rentalTotal);
+
+    if (
+        dailyPriceMinor * BigInt(rentalDays) !==
+        vehicleTotalMinor
+    ) {
+        return false;
+    }
+    //Fiyat tutarlılığını kontrol ediyoruz
+    if (
+        vehicleTotalMinor + extrasTotalMinor !==
+        rentalTotalMinor
     ) {
         return false;
     }

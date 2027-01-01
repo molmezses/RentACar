@@ -6,10 +6,6 @@ import {
 } from "react";
 
 import type {
-    PublicLocation,
-} from "@/types/public-catalog";
-
-import type {
     RentalDetailsFormValues,
     RentalDetailsFormErrors,
 } from "@/types/public-availability";
@@ -23,6 +19,11 @@ import {
     toBookingRentalDetails,
 } from "@/lib/public-site/booking-rental-details";
 
+import type {
+    PublicLocation,
+    PublicExtraService,
+} from "@/types/public-catalog";
+
 import {
     useAvailability,
 } from "@/lib/public-site/use-availability";
@@ -33,8 +34,36 @@ import RentalDetailsForm from "./RentalDetailsForm";
 
 import AvailabilityResults from "./AvailabilityResults";
 
+import {
+    getLocationTimeZone,
+} from "@/lib/public-site/date-time-utils";
+
+import {
+    PublicApiError,
+    type PublicErrorCode,
+} from "@/lib/public-site/error-utils";
+
+import PublicBookingDetails from "./PublicBookingDetails";
+
+import AvailabilityErrorState from "./AvailabilityErrorState";
+
+export type PublicExtraServiceCatalog =
+    | {
+        status: "success";
+        services: PublicExtraService[];
+    }
+    | {
+        status: "error";
+        error: {
+            status: number;
+            code: PublicErrorCode;
+            retryAfter: string | null;
+        };
+    };
+
 type PublicAvailabilitySearchProps = {
     locations: PublicLocation[];
+    extraServicesCatalog?: PublicExtraServiceCatalog;
 };
 
 //Müşterinin henüz üzerinde çalıştığı geçici form durumunu saklayacağız
@@ -66,6 +95,7 @@ const FORM_FIELDS: (keyof RentalDetailsFormValues)[] = [
 
 export default function PublicAvailabilitySearch({
     locations,
+    extraServicesCatalog,
 }: PublicAvailabilitySearchProps) {
     const {
         tenant,
@@ -308,8 +338,29 @@ export default function PublicAvailabilitySearch({
         }
     }
 
+    // Yalnızca güncel availability sonucunda bulunan aracı kullan
+    const selectedVehicle =
+        availabilityState.status === "success"
+            ? availabilityState.data.items.find(
+                (vehicle) =>
+                    vehicle.id === bookingState.vehicleId,
+            )
+            : undefined;
+
+    const pickupLocation = locations.find(
+        (location) =>
+            location.id === bookingState.pickupLocationId &&
+            location.allowsPickup,
+    );
+
+    const canShowBookingDetails =
+        draft.validation.query !== null &&
+        selectedVehicle !== undefined &&
+        pickupLocation !== undefined;
+
     return (
         <div className="space-y-8">
+
             <RentalDetailsForm
                 locations={locations}
                 tenantTimeZone={tenant.timeZone}
@@ -325,6 +376,37 @@ export default function PublicAvailabilitySearch({
                 onPageChange={handlePageChange}
                 onRetry={handleRetry}
             />
+
+            {canShowBookingDetails &&
+                extraServicesCatalog?.status === "success" && (
+
+                    <PublicBookingDetails
+                        vehicle={selectedVehicle}
+                        services={extraServicesCatalog.services}
+                        pickupTimeZone={getLocationTimeZone(
+                            pickupLocation,
+                            tenant.timeZone,
+                        )}
+                    />
+                )}
+
+            {canShowBookingDetails &&
+                extraServicesCatalog?.status === "error" && (
+
+                    <AvailabilityErrorState
+                        heading="Ek hizmetler getirilemedi"
+                        invalidRequestHint="Rezervasyon bilgilerini yüklemek için sayfayı yeniden açınız."
+                        error={new PublicApiError(
+                            extraServicesCatalog.error.status,
+                            extraServicesCatalog.error.code,
+                            extraServicesCatalog.error.retryAfter,
+                        )}
+                        onRetry={() =>
+                            window.location.reload()
+                        }
+                    />
+                )}
+
         </div>
     );
 }

@@ -1,3 +1,4 @@
+//Next.js sunucusundan NestJS backend'e istek gönderir
 import "server-only";
 
 import { isValidPublicTenantSlug } from "./slug";
@@ -18,6 +19,7 @@ import {
     isPublicLocationList,
     isPublicExtraServiceList,
     isPublicAvailabilityResponse,
+    isPublicQuoteResponse,
 } from "./response-validation";
 
 import {
@@ -25,6 +27,7 @@ import {
     mapPublicLocationListResponse,
     mapPublicExtraServiceListResponse,
     mapPublicAvailabilityResponse,
+    mapPublicQuoteResponse,
 } from "./response-mapper";
 
 import type {
@@ -36,12 +39,35 @@ import {
     createPublicAvailabilitySearchParams,
 } from "./availability-query";
 
+import type {
+    PublicQuoteRequest,
+    PublicQuoteResponse,
+} from "@/types/public-quote";
+
+import {
+    parsePublicQuoteRequest,
+} from "./quote-request";
+
 //ortak request fonksiyonumuzdan hangi backend kaynaklarına ulaşabiliyoruz
-type PublicResource =
+type PublicGetResource =
     | "tenant"
     | "locations"
     | "extra-services"
     | "vehicles/availability";
+
+type PublicResource =
+    | PublicGetResource
+    | "reservations/quote";
+
+type PublicRequestArgs =
+    | [
+        resource: PublicGetResource,
+        searchParams?: URLSearchParams,
+    ]
+    | [
+        resource: "reservations/quote",
+        body: PublicQuoteRequest,
+    ];
 
 //Backende göndereceğimiz isteğin urlsini oluştururuz - istek URLsini oluşturur
 function buildPublicApiUrl(
@@ -132,24 +158,20 @@ function readRetryAfter(
 // Ortak public HTTP isteği.
 export async function requestPublicJson(
     slug: string,
-    resource: PublicResource,
-    searchParams?: URLSearchParams,
+    ...args: PublicRequestArgs
 ): Promise<unknown> {
+
+    const [resource, input] = args;
+
     let response: Response;
 
     try {
-        //mevcut url oluşturma
         const url = buildPublicApiUrl(
             slug,
             resource,
         );
 
-        if (searchParams !== undefined) {
-            url.search = searchParams.toString();
-        }
-
-        //Backende isteği gönderiyoruz
-        response = await fetch(url, {
+        const options: RequestInit = {
             method: "GET",
             headers: {
                 Accept: "application/json",
@@ -157,8 +179,30 @@ export async function requestPublicJson(
             cache: "no-store",
             redirect: "error",
             signal: AbortSignal.timeout(10_000),
-        });
+        };
+
+        // Quote endpoint'i POST isteği kullanır.
+        if (resource === "reservations/quote") {
+
+            options.method = "POST";
+
+            options.headers = {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+            };
+
+            options.body = JSON.stringify(input);
+
+        } else if (input !== undefined) {
+
+            // GET isteklerinde URL parametreleri kullanılır.
+            url.search = input.toString();
+        }
+
+        response = await fetch(url, options);
+
     } catch (error) {
+
         if (error instanceof PublicApiError) {
             throw error;
         }
@@ -169,33 +213,35 @@ export async function requestPublicJson(
         );
     }
 
-    //Başarısız http yanıtlarını kontrol eder
     if (!response.ok) {
+
         let backendCode: unknown;
 
         try {
             const data: unknown =
                 await response.json();
-            //backendin gönderdiği hata kodunu okur
+
             backendCode = readBackendErrorCode(data);
+
         } catch {
             backendCode = undefined;
         }
 
         const status =
             response.status >= 400 &&
-                response.status <= 599
+            response.status <= 599
                 ? response.status
                 : 502;
 
         throw new PublicApiError(
             status,
             getPublicErrorCode(status, backendCode),
-            readRetryAfter(response), //429 hatasında bekleme süresini alır
+            readRetryAfter(response),
         );
     }
 
     if (response.status !== 200) {
+
         throw new PublicApiError(
             502,
             "INTERNAL_ERROR",
@@ -203,12 +249,13 @@ export async function requestPublicJson(
     }
 
     try {
-        //Yanıtın gövdesini JavaScript değerine dönüştürür
         const data: unknown =
             await response.json();
 
         return data;
+
     } catch {
+
         throw new PublicApiError(
             502,
             "INTERNAL_ERROR",
@@ -315,4 +362,30 @@ export async function fetchPublicAvailability(
     }
 
     return mapPublicAvailabilityResponse(data);
+}
+
+// Backend üzerinden güncel rezervasyon fiyat teklifi getirir.
+export async function fetchPublicQuote(
+    slug: string,
+    request: PublicQuoteRequest,
+): Promise<PublicQuoteResponse> {
+
+    const validatedRequest =
+        parsePublicQuoteRequest(request);
+
+    const data = await requestPublicJson(
+        slug,
+        "reservations/quote",
+        validatedRequest,
+    );
+
+    if (!isPublicQuoteResponse(data)) {
+
+        throw new PublicApiError(
+            502,
+            "INTERNAL_ERROR",
+        );
+    }
+
+    return mapPublicQuoteResponse(data);
 }

@@ -1,3 +1,4 @@
+//Tarayıcıdan Next.js'e istek gönderir
 import type {
     PublicAvailabilityQuery,
     PublicAvailabilityResponse,
@@ -18,11 +19,22 @@ import {
 
 import {
     isPublicAvailabilityResponse,
+    isPublicQuoteResponse,
 } from "./response-validation";
 
 import {
     mapPublicAvailabilityResponse,
+    mapPublicQuoteResponse,
 } from "./response-mapper";
+
+import type {
+    PublicQuoteRequest,
+    PublicQuoteResponse,
+} from "@/types/public-quote";
+
+import {
+    parsePublicQuoteRequest,
+} from "./quote-request";
 
 //Client URL oluşturma
 //Tarayıcının Next.js BFF katmanına göndereceği availability istek adresini oluşturur
@@ -187,4 +199,124 @@ export async function fetchPublicAvailabilityClient(
     }
 
     return mapPublicAvailabilityResponse(data);
+}
+
+// Tarayıcının fiyat teklifi için kullanacağı BFF adresini oluşturur.
+function buildQuoteClientUrl(
+    slug: string,
+): string {
+
+    if (!isValidPublicTenantSlug(slug)) {
+
+        throw new PublicApiError(
+            404,
+            "RESOURCE_NOT_FOUND",
+        );
+    }
+
+    return `/api/public/${encodeURIComponent(slug)}/reservations/quote`;
+}
+
+// Tarayıcı üzerinden güncel rezervasyon fiyat teklifini getirir.
+export async function fetchPublicQuoteClient(
+    slug: string,
+    request: PublicQuoteRequest,
+    signal?: AbortSignal,
+): Promise<PublicQuoteResponse> {
+
+    signal?.throwIfAborted();
+
+    const url = buildQuoteClientUrl(slug);
+
+    const validatedRequest =
+        parsePublicQuoteRequest(request);
+
+    let response: Response;
+
+    try {
+
+        response = await fetch(url, {
+            method: "POST",
+            headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(validatedRequest),
+            credentials: "omit",
+            cache: "no-store",
+            redirect: "error",
+            signal,
+        });
+
+    } catch (error) {
+
+        signal?.throwIfAborted();
+
+        if (
+            error instanceof Error &&
+            error.name === "AbortError"
+        ) {
+            throw error;
+        }
+
+        throw new PublicApiError(
+            502,
+            "INTERNAL_ERROR",
+        );
+    }
+
+    signal?.throwIfAborted();
+
+    let data: unknown;
+
+    try {
+
+        data = await response.json();
+
+    } catch (error) {
+
+        signal?.throwIfAborted();
+
+        if (
+            error instanceof Error &&
+            error.name === "AbortError"
+        ) {
+            throw error;
+        }
+
+        data = undefined;
+    }
+
+    signal?.throwIfAborted();
+
+    if (!response.ok) {
+
+        const status =
+            response.status >= 400 &&
+            response.status <= 599
+                ? response.status
+                : 502;
+
+        throw new PublicApiError(
+            status,
+            getPublicErrorCode(
+                status,
+                readClientErrorCode(data),
+            ),
+            readClientRetryAfter(response),
+        );
+    }
+
+    if (
+        response.status !== 200 ||
+        !isPublicQuoteResponse(data)
+    ) {
+
+        throw new PublicApiError(
+            502,
+            "INTERNAL_ERROR",
+        );
+    }
+
+    return mapPublicQuoteResponse(data);
 }

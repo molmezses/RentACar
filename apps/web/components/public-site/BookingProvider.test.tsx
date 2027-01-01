@@ -181,7 +181,10 @@ describe("BookingProvider", () => {
         expect(
             screen.getByTestId("booking-state").textContent,
         ).toBe(
-            JSON.stringify(createInitialBookingState()),
+            JSON.stringify({
+                ...createInitialBookingState(),
+                quoteVersion: 2,
+            }),
         );
     });
 

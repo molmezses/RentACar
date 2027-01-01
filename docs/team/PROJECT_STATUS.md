@@ -147,7 +147,7 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | [#104](https://github.com/molmezses/RentACar/issues/104) | H9 | Tenant rezervasyon onay, ret ve iptal akışları | Backlog |
 | [#105](https://github.com/molmezses/RentACar/issues/105) | H10 | Hesapsız rezervasyon takip ekranı | Backlog |
 | [#106](https://github.com/molmezses/RentACar/issues/106) | I8 | Lokasyon, tarih ve müsait araç seçimi | Done |
-| [#107](https://github.com/molmezses/RentACar/issues/107) | I9 | Ek hizmetler, müşteri formu ve fiyat teklifi | Backlog |
+| [#107](https://github.com/molmezses/RentACar/issues/107) | I9 | Ek hizmetler, müşteri formu ve fiyat teklifi | Done |
 | [#108](https://github.com/molmezses/RentACar/issues/108) | I10 | Hesapsız rezervasyon gönderimi, başarı ve uçtan uca regresyon | Backlog |
 
 ## 4. Güncel ekip durumu
@@ -155,4 +155,4 @@ GitHub issue numarası sırasıyla; numara boşlukları PR veya aktarılmamış 
 | Geliştirici | Aktif issue | Durum |
 | ----------- | ----------- | ----- |
 | Mustafa | H6 — Güvenli takip kodu sorgulama API'si | In Progress |
-| Eda | H5 — Hesapsız rezervasyon oluşturma, HMAC ve idempotency | Done |
+| Eda | I9 — Ek hizmetler, müşteri formu ve fiyat teklifi | Done |

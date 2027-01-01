@@ -42,14 +42,21 @@ import {
     PublicApiError,
 } from "@/lib/public-site/error-utils";
 
+import PublicAvailabilitySearch, {
+    type PublicExtraServiceCatalog,
+} from "./PublicAvailabilitySearch";
+
 import BookingProvider, {
     useBooking,
 } from "./BookingProvider";
 
-import PublicAvailabilitySearch from "./PublicAvailabilitySearch";
+import {
+    createInitialBookingState,
+} from "@/lib/public-site/booking-state";
 
 vi.mock("@/lib/public-site/client-api", () => ({
     fetchPublicAvailabilityClient: vi.fn(),
+    fetchPublicQuoteClient: vi.fn(),
 }));
 
 const fetchMock = vi.mocked(
@@ -151,17 +158,23 @@ function BookingProbe() {
     );
 }
 
-function renderSearch() {
+function renderSearch(
+    extraServicesCatalog?: PublicExtraServiceCatalog,
+) {
+
     return render(
         <BookingProvider
             tenant={tenant}
             tenantKey={tenant.slug}
         >
+
             <PublicAvailabilitySearch
                 locations={locations}
+                extraServicesCatalog={extraServicesCatalog}
             />
 
             <BookingProbe />
+
         </BookingProvider>,
     );
 }
@@ -400,12 +413,8 @@ describe("PublicAvailabilitySearch", () => {
         ).toBeNull();
 
         expect(readBookingState()).toEqual({
-            pickupLocationId: null,
-            returnLocationId: null,
-            pickupAt: null,
-            returnAt: null,
-            vehicleId: null,
-            extras: [],
+            ...createInitialBookingState(),
+            quoteVersion: 3,
         });
 
         await finishAvailabilityRequest();
@@ -646,6 +655,168 @@ describe("PublicAvailabilitySearch", () => {
 
         expect(
             screen.queryByText("Renault Clio"),
+        ).toBeNull();
+    });
+});
+
+describe("Public booking details integration", () => {
+
+    const catalog: PublicExtraServiceCatalog = {
+        status: "success",
+        services: [
+            {
+                id: "extra-1",
+                name: "GPS",
+                description: null,
+                pricingType: "PER_DAY",
+                price: "200.00",
+                currency: "TRY",
+                maxQuantity: 3,
+            },
+        ],
+    };
+
+    it("araç seçilmeden rezervasyon detaylarını göstermez", async () => {
+
+        renderSearch(catalog);
+
+        fillValidForm();
+
+        await finishAvailabilityRequest();
+
+        expect(
+            screen.queryByRole("button", {
+                name: "Fiyat teklifini al",
+            }),
+        ).toBeNull();
+    });
+
+    it("araç seçildiğinde ek hizmet ve fiyat bölümlerini gösterir", async () => {
+
+        renderSearch(catalog);
+
+        fillValidForm();
+
+        await finishAvailabilityRequest();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "Aracı seç: Renault Clio",
+            }),
+        );
+
+        expect(
+            screen.getByText("GPS"),
+        ).toBeTruthy();
+
+        expect(
+            screen.getByRole("button", {
+                name: "Fiyat teklifini al",
+            }),
+        ).toBeTruthy();
+    });
+
+    it("boş ek hizmet kataloğuyla rezervasyon detaylarını gösterir", async () => {
+
+        renderSearch({
+            status: "success",
+            services: [],
+        });
+
+        fillValidForm();
+
+        await finishAvailabilityRequest();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "Aracı seç: Renault Clio",
+            }),
+        );
+
+        expect(
+            screen.getByRole("button", {
+                name: "Fiyat teklifini al",
+            }),
+        ).toBeTruthy();
+    });
+
+    it("ek hizmet kataloğu başarısız olduğunda güvenli hata gösterir", async () => {
+
+        renderSearch({
+            status: "error",
+            error: {
+                status: 502,
+                code: "INTERNAL_ERROR",
+                retryAfter: null,
+            },
+        });
+
+        fillValidForm();
+
+        await finishAvailabilityRequest();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "Aracı seç: Renault Clio",
+            }),
+        );
+
+        expect(
+            screen.getByRole("heading", {
+                name: "Ek hizmetler getirilemedi",
+            }),
+        ).toBeTruthy();
+
+        expect(
+            screen.queryByRole("button", {
+                name: "Fiyat teklifini al",
+            }),
+        ).toBeNull();
+    });
+
+    it("kiralama tarihi değiştiğinde rezervasyon detaylarını kaldırır", async () => {
+
+        renderSearch(catalog);
+
+        fillValidForm();
+
+        await finishAvailabilityRequest();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "Aracı seç: Renault Clio",
+            }),
+        );
+
+        expect(
+            screen.getByRole("button", {
+                name: "Fiyat teklifini al",
+            }),
+        ).toBeTruthy();
+
+        fireEvent.change(
+            screen.getByLabelText(
+                "İade tarihi ve saati",
+            ),
+            {
+                target: {
+                    value: "2027-01-08T10:00",
+                },
+            },
+        );
+
+        expect(
+            screen.queryByRole("button", {
+                name: "Fiyat teklifini al",
+            }),
+        ).toBeNull();
+
+        expect(
+            readBookingState().vehicleId,
+        ).toBeNull();
+
+        expect(
+            readBookingState().quote,
         ).toBeNull();
     });
 });

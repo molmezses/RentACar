@@ -1,4 +1,5 @@
-//Mapper amacı backendden gelen nesnenin içinden sadece ihtiyaç duyduğumuz ve izin verdiğimiz alanları seçerek yeni bir nesne oluşturmaktır
+//Mapper amacı backendden gelen nesnenin içinden sadece ihtiyaç duyduğumuz ve
+//izin verdiğimiz alanları seçerek yeni bir nesne oluşturmaktır
 import type {
     PublicTenant,
     PublicLocation,
@@ -9,6 +10,10 @@ import type {
     PublicAvailableVehicle,
     PublicAvailabilityResponse,
 } from "@/types/public-availability";
+
+import type {
+    PublicQuoteResponse,
+} from "@/types/public-quote";
 
 export function mapPublicTenantResponse(
     value: PublicTenant,
@@ -99,5 +104,22 @@ export function mapPublicAvailabilityResponse(
             limit: response.pagination.limit,
             hasNextPage: response.pagination.hasNextPage,
         },
+    };
+}
+
+//Sadece izin verilen alanları içeren yeni bir nesne oluşturur
+export function mapPublicQuoteResponse(
+    response: PublicQuoteResponse,
+): PublicQuoteResponse {
+
+    return {
+        rentalDays: response.rentalDays,
+        dailyPrice: response.dailyPrice,
+        vehicleTotal: response.vehicleTotal,
+        extrasTotal: response.extrasTotal,
+        rentalTotal: response.rentalTotal,
+        depositAmount: response.depositAmount,
+        currency: response.currency,
+        quoteToken: response.quoteToken,
     };
 }

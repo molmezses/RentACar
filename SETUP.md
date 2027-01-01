@@ -60,6 +60,32 @@ Never commit `.env`, `.env.test`, access tokens or database passwords.
 
 The project also uses a separate test database configuration. Refer to the existing Prisma test configuration before running database integration tests.
 
+### H3 / I9 Quote security configuration
+
+Public reservation pricing requires a server-side quote
+signing secret in the root `.env` file.
+
+```dotenv
+QUOTE_TOKEN_SECRET=<secure-random-secret>
+```
+
+The secret must contain at least 32 UTF-8 bytes.
+
+For local development, generate a secret using:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Do not commit or disclose the generated secret.
+Do not overwrite an existing key without an approved
+rotation strategy.
+
+Restart the backend after configuring the secret.
+
+I9 introduces no additional database migrations
+or npm dependencies.
+
 ### H5 Reservation security configuration
 
 Accountless reservation creation requires four independent server-side security keys in the root `.env` file:

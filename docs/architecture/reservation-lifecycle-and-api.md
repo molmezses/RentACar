@@ -1077,6 +1077,60 @@ uygulanmıştır.
 H5 rezervasyon oluşturma ve token tüketim
 testleri ayrıca tamamlanacaktır.
 
+### 11.9. I9 frontend entegrasyonu
+
+I9 kapsamında public rezervasyon ekranına ek hizmet
+seçimi, müşteri formu ve gerçek fiyat teklifi
+entegrasyonu uygulanmıştır.
+
+Frontend BFF endpoint:
+
+`POST /api/public/:slug/reservations/quote`
+
+Backend endpoint:
+
+`POST /public/:slug/reservations/quote`
+
+Kurallar:
+
+- Ek hizmetler seçilen aracın para birimine göre filtrelenir.
+- Ek hizmet seçimleri katalogdaki maksimum miktar ve
+  API sınırlarına göre doğrulanır.
+- Müşteri bilgileri yalnızca geçici BookingProvider
+  state içerisinde tutulur.
+- Kişisel bilgiler URL veya kalıcı browser storage
+  içerisine yazılmaz.
+- Quote isteği müşteri kişisel bilgilerini içermez.
+- BFF katmanında 100 KB request body sınırı uygulanır.
+- Fiyat teklifi müşteri tarafından manuel olarak istenir.
+- Eski istekler iptal edilir ve güncel olmayan
+  yanıtlar kullanılmaz.
+- Araç, tarih veya ek hizmet seçimi değiştiğinde
+  önceki fiyat teklifi geçersiz hale gelir.
+- Frontend, backend'in 10 dakikalık quote token
+  süresine göre 5 saniyelik güvenlik payı uygular.
+  Nihai token doğrulaması backend sorumluluğundadır.
+- Para tutarları Decimal string olarak korunur.
+  Frontend yalnızca gösterim biçimlendirmesi yapar.
+- Depozito kiralama toplamından ayrı gösterilir.
+- Yeni fiyat teklifi alındığında önceki fiyat onayı
+  temizlenir ve müşteri yeniden onay vermelidir.
+
+I10 entegrasyonu:
+
+- PublicReservationRequest tipi H5 request
+  sözleşmesine uygun olarak hazırlanmıştır.
+- prepareReservationPayload yalnızca geçerli müşteri
+  bilgileri ve güncel, onaylanmış fiyat teklifi ile
+  rezervasyon payload oluşturur.
+- Rezervasyon oluşturma isteği, Idempotency-Key yönetimi
+  ve başarı ekranı I10 kapsamındadır.
+- PRICE_CHANGED hatasından sonra yeni fiyat teklifi
+  alınmalı ve kullanıcı yeniden onay vermelidir.
+
+Kişisel veri kullanımına ilişkin nihai yayın metni
+ticari yayından önce ekip tarafından kesinleştirilecektir.
+
 ## 12. Tarih, Saat ve Zaman Dilimi
 
 ### 12.1. Kullanıcı deneyimi
